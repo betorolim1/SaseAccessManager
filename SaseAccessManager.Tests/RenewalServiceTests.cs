@@ -186,6 +186,41 @@ public class RenewalServiceTests
     }
 
     [Fact]
+    public async Task Renew_TimeoutNoEmail_AindaRetornaRenovado_EAvisaEquipe()
+    {
+        _email.TimeoutFor.Add("c1@x.gov.br");
+
+        var view = await NewService().RenewAsync(_tokenC1, 30, Now, Ct);
+
+        Assert.Equal(RenewalStatus.Renovado, view.Status);
+        Assert.Single(_email.To("equipe@x.gov.br"));
+    }
+
+    [Fact]
+    public async Task Renew_RequisicaoCanceladaDepoisDeGravar_AindaEnviaConfirmacoes()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        var view = await NewService().RenewAsync(_tokenC1, 30, Now, cts.Token);
+
+        Assert.Equal(RenewalStatus.Renovado, view.Status);
+        Assert.Equal(2, _email.Sent.Count);
+    }
+
+    [Fact]
+    public async Task LinkDoProprioUsuario_LinkInvalido_SemEscrita()
+    {
+        var aviso = _store.Avisos.Single();
+        var link = await _store.GetOrCreateLinkAsync(aviso.ID_AVISO_EXPIRACAO, _user.DS_EMAIL, Now, Ct);
+        var token = _tokens.Create(link.ID_LINK_RENOVACAO);
+
+        Assert.Equal(RenewalStatus.LinkInvalido, (await NewService().InspectAsync(token, Now, Ct)).Status);
+        Assert.Equal(RenewalStatus.LinkInvalido, (await NewService().RenewAsync(token, 30, Now, Ct)).Status);
+        Assert.Equal(Exp, _user.DH_EXPIRACAO);
+    }
+
+    [Fact]
     public async Task Renew_FalhaNoEmail_AindaRetornaRenovado()
     {
         _email.FailFor.Add("c1@x.gov.br");

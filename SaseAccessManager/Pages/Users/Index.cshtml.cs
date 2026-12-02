@@ -229,6 +229,15 @@ public class IndexModel : PageModel
         .ThenByDescending(u => u.DH_CRIACAO)
         .ToList();
 
-        Ciclos = await _avisos.GetLatestCyclesAsync(HttpContext.RequestAborted);
+        // Tooltip não essencial: a lista não pode cair se o script 08 ainda não rodou ou o banco falhar aqui
+        try
+        {
+            Ciclos = await _avisos.GetLatestCyclesAsync(HttpContext.RequestAborted);
+        }
+        catch (Exception ex) when (!HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            _logger.LogWarning("Não foi possível carregar os avisos de expiração para a grid: {Erro}", ex.GetBaseException().Message);
+            Ciclos = new();
+        }
     }
 }

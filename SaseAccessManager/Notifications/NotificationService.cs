@@ -41,14 +41,24 @@ namespace SaseAccessManager.Notifications
             {
                 ct.ThrowIfCancellationRequested();
 
-                var aviso = await _store.GetOrCreateCycleAsync(user.ID_USUARIO_SASE, user.DH_EXPIRACAO, ct);
-                if (aviso.DH_RENOVACAO != null)
-                    continue;
-
+                // O próprio usuário nunca recebe link de renovação, mesmo cadastrado como chefia
+                var proprio = EmailNormalizer.Normalize(user.DS_EMAIL);
                 var chefias = new[] { user.DS_EMAIL_CHEFIA_1, user.DS_EMAIL_CHEFIA_2 }
                     .Where(c => !string.IsNullOrWhiteSpace(c))
                     .Select(c => EmailNormalizer.Normalize(c!))
-                    .Distinct();
+                    .Where(c => c != proprio)
+                    .Distinct()
+                    .ToList();
+
+                if (chefias.Count == 0)
+                {
+                    _logger.LogWarning("Aviso de expiração não enviado para {Usuario}: nenhuma chefia válida (a chefia cadastrada é o próprio usuário).", user.DS_EMAIL);
+                    continue;
+                }
+
+                var aviso = await _store.GetOrCreateCycleAsync(user.ID_USUARIO_SASE, user.DH_EXPIRACAO, ct);
+                if (aviso.DH_RENOVACAO != null)
+                    continue;
 
                 foreach (var chefia in chefias)
                 {
@@ -90,7 +100,8 @@ namespace SaseAccessManager.Notifications
                     kind, user.DS_EMAIL, string.Join(", ", message.To));
                 return true;
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            // Timeout do HttpClient/MSAL também é OperationCanceledException: só para se o cancelamento foi pedido
+            catch (Exception ex) when (!ct.IsCancellationRequested)
             {
                 _logger.LogError(ex, "Falha ao enviar {Tipo} de expiração de {Usuario} para {Destino}: {Erro}",
                     kind, user.DS_EMAIL, string.Join(", ", message.To), ex.GetBaseException().Message);

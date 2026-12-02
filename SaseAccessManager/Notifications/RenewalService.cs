@@ -85,7 +85,8 @@ namespace SaseAccessManager.Notifications
             _logger.LogInformation("Renovação pela chefia: {Renovador} renovou {Usuario} por {Dias} dias, até {Data}.",
                 renovador, user.DS_EMAIL, dias, BrasiliaTime.Format(novaExpiracao));
 
-            await SendConfirmationsAsync(user, renovador, dias, novaExpiracao, ct);
+            // A renovação já está gravada: as confirmações saem mesmo se a chefia fechar a página
+            await SendConfirmationsAsync(user, renovador, dias, novaExpiracao, CancellationToken.None);
 
             return view with
             {
@@ -107,6 +108,11 @@ namespace SaseAccessManager.Notifications
                 return (new RenewalView(RenewalStatus.LinkInvalido), null);
 
             var user = ctx.User;
+
+            // Link gerado para o próprio usuário (cadastro inválido): nunca permite autorrenovação
+            if (ctx.Link.DS_EMAIL_CHEFIA == EmailNormalizer.Normalize(user.DS_EMAIL))
+                return (new RenewalView(RenewalStatus.LinkInvalido), null);
+
             var baseView = new RenewalView(
                 RenewalStatus.Valido,
                 $"{user.NM_USUARIO} {user.NM_SOBRENOME}".Trim(),
@@ -151,9 +157,9 @@ namespace SaseAccessManager.Notifications
             {
                 await _email.SendAsync(message, ct);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex)
             {
-                // A renovação já foi gravada; falha no e-mail só fica registrada
+                // A renovação já foi gravada; falha (ou timeout) no e-mail só fica registrada
                 _logger.LogError(ex, "Falha ao enviar confirmação de renovação para {Destino}: {Erro}",
                     string.Join(", ", message.To), ex.GetBaseException().Message);
             }

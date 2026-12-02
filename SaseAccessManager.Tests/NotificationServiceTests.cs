@@ -168,6 +168,47 @@ public class NotificationServiceTests
     }
 
     [Fact]
+    public async Task TimeoutNoGraph_NaoInterrompeExecucao()
+    {
+        var u1 = AddUser(15, chefia1: "lento@x.gov.br", chefia2: null);
+        var u2 = AddUser(15);
+        _email.TimeoutFor.Add("lento@x.gov.br");
+
+        await Run(Now);
+
+        Assert.Single(_email.To(u1.DS_EMAIL));
+        Assert.Single(_email.To("c1@x.gov.br"));
+        Assert.Single(_email.To(u2.DS_EMAIL));
+        Assert.Null(_store.Links.Single(l => l.DS_EMAIL_CHEFIA == "lento@x.gov.br").DH_ENVIO_AVISO);
+    }
+
+    [Fact]
+    public async Task UsuarioComoPropriaChefia_NaoRecebeLink()
+    {
+        var u = AddUser(15, chefia2: null);
+        u.DS_EMAIL_CHEFIA_1 = u.DS_EMAIL.ToUpperInvariant();
+
+        await Run(Now);
+
+        Assert.Empty(_email.Sent);
+        Assert.Empty(_store.Links);
+    }
+
+    [Fact]
+    public async Task UsuarioComoChefia1_Chefia2Valida_SoChefia2RecebeLink()
+    {
+        var u = AddUser(15);
+        u.DS_EMAIL_CHEFIA_1 = u.DS_EMAIL;
+
+        await Run(Now);
+
+        Assert.Single(_email.To("c2@x.gov.br"));
+        var userMail = Assert.Single(_email.To(u.DS_EMAIL));
+        Assert.DoesNotContain("/Renovacao/", userMail.HtmlBody);
+        Assert.Single(_store.Links);
+    }
+
+    [Fact]
     public async Task ErroDeEnvio_NaoMarcaComoEnviado()
     {
         var u = AddUser(15);
