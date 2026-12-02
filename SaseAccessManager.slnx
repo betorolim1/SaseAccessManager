@@ -1,3 +1,4 @@
 <Solution>
+  <Project Path="SaseAccessManager.Tests/SaseAccessManager.Tests.csproj" />
   <Project Path="SaseAccessManager/SaseAccessManager.csproj" />
 </Solution>
