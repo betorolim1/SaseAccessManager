@@ -61,6 +61,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 
 builder.Services.AddScoped<PostgresUserStore>();
+builder.Services.AddScoped<IAvisoStore, PostgresAvisoStore>();
 
 builder.Services.AddScoped<SaseSyncService>();
 
