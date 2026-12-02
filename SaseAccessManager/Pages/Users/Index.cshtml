@@ -202,21 +202,22 @@
                                 else
                                 {
                                     var remaining = u.DH_EXPIRACAO - DateTime.UtcNow;
+                                    var ciclo = SaseAccessManager.Notifications.CycleTooltip.For(Model.Ciclos.GetValueOrDefault(u.ID_USUARIO_SASE));
                                     if (remaining.TotalSeconds <= 0)
                                     {
-                                        <span class="expire-expired">Expirado</span>
+                                        <span class="expire-expired" title="@ciclo">Expirado</span>
                                     }
                                     else if (remaining.TotalDays < 1)
                                     {
-                                        <span class="expire-today">⚡ Hoje</span>
+                                        <span class="expire-today" title="@ciclo">⚡ Hoje</span>
                                     }
                                     else if (Math.Ceiling(remaining.TotalDays) <= DiasAvisoExpiracao)
                                     {
-                                        <span class="expire-soon" title="Expira em até @DiasAvisoExpiracao dias">⏳ @Math.Ceiling(remaining.TotalDays) dias</span>
+                                        <span class="expire-soon" title="@(ciclo != null ? $"Expira em até {DiasAvisoExpiracao} dias — {ciclo}" : $"Expira em até {DiasAvisoExpiracao} dias")">⏳ @Math.Ceiling(remaining.TotalDays) dias</span>
                                     }
                                     else
                                     {
-                                        <span class="expire-ok">@Math.Ceiling(remaining.TotalDays) dias</span>
+                                        <span class="expire-ok" title="@ciclo">@Math.Ceiling(remaining.TotalDays) dias</span>
                                     }
                                 }
                             </td>

@@ -20,6 +20,7 @@ public class IndexModel : PageModel
     private readonly UserService _service;
     private readonly ISaseGroupCache _groupCache;
     private readonly SaseSyncService _sync;
+    private readonly IAvisoStore _avisos;
     private readonly ILogger<IndexModel> _logger;
 
     [TempData]
@@ -34,15 +35,19 @@ public class IndexModel : PageModel
     public List<TemporarySaseUser> Users { get; set; } = new();
     public IReadOnlyList<SaseGroupDto> AllGroups { get; private set; } = [];
 
+    /// <summary>Último ciclo de aviso de expiração por usuário (tooltip da coluna Expira em).</summary>
+    public Dictionary<Guid, CycleSummary> Ciclos { get; private set; } = new();
+
 
     public IndexModel(
         PostgresUserStore store, UserService service, ISaseGroupCache groupCache,
-        SaseSyncService sync, ILogger<IndexModel> logger)
+        SaseSyncService sync, IAvisoStore avisos, ILogger<IndexModel> logger)
     {
         _store = store;
         _service = service;
         _groupCache = groupCache;
         _sync = sync;
+        _avisos = avisos;
         _logger = logger;
     }
 
@@ -223,5 +228,7 @@ public class IndexModel : PageModel
         .OrderBy(u => u.ST_USUARIO == UserStatus.Removed ? 1 : 0)
         .ThenByDescending(u => u.DH_CRIACAO)
         .ToList();
+
+        Ciclos = await _avisos.GetLatestCyclesAsync(HttpContext.RequestAborted);
     }
 }
