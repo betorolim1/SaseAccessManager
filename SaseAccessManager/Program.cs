@@ -84,6 +84,9 @@ builder.Services.AddScoped<SaseSyncService>();
 builder.Services.AddHostedService<ExpirationWorker>();
 builder.Services.AddHostedService<SyncWorker>();
 
+builder.Services.AddScoped<NotificationService>();
+builder.Services.AddHostedService<NotificationWorker>();
+
 #if !DEBUG
 builder.Services.AddAuthentication(OpenIdConnectDefaults.AuthenticationScheme)
     .AddMicrosoftIdentityWebApp(builder.Configuration.GetSection("AzureAd"));
