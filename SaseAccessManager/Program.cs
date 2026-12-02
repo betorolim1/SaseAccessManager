@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.Identity.Web;
 using Microsoft.Identity.Web.UI;
 using SaseAccessManager.Auth;
+using SaseAccessManager.Notifications;
 using SaseAccessManager.Cache;
 using SaseAccessManager.Data;
 using SaseAccessManager.Logging;
@@ -62,6 +63,9 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 
 builder.Services.AddScoped<PostgresUserStore>();
 builder.Services.AddScoped<IAvisoStore, PostgresAvisoStore>();
+
+builder.Services.Configure<NotificacaoOptions>(builder.Configuration.GetSection(NotificacaoOptions.Section));
+builder.Services.AddSingleton<RenewalTokenService>();
 
 builder.Services.AddScoped<SaseSyncService>();
 
