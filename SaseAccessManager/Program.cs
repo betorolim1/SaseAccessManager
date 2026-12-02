@@ -7,6 +7,7 @@ using Microsoft.Identity.Web;
 using Microsoft.Identity.Web.UI;
 using SaseAccessManager.Auth;
 using SaseAccessManager.Notifications;
+using SaseAccessManager.Notifications.Email;
 using SaseAccessManager.Cache;
 using SaseAccessManager.Data;
 using SaseAccessManager.Logging;
@@ -66,6 +67,17 @@ builder.Services.AddScoped<IAvisoStore, PostgresAvisoStore>();
 
 builder.Services.Configure<NotificacaoOptions>(builder.Configuration.GetSection(NotificacaoOptions.Section));
 builder.Services.AddSingleton<RenewalTokenService>();
+
+builder.Services.AddSingleton<IGraphTokenProvider, GraphTokenProvider>();
+builder.Services.AddHttpClient<GraphEmailSender>();
+#if DEBUG
+// Local: nenhum e-mail chega ao destinatário real; tudo vai para Notificacao:RedirecionarPara
+builder.Services.AddTransient<IEmailSender>(sp => new RedirectingEmailSender(
+    sp.GetRequiredService<GraphEmailSender>(),
+    sp.GetRequiredService<IOptions<NotificacaoOptions>>()));
+#else
+builder.Services.AddTransient<IEmailSender>(sp => sp.GetRequiredService<GraphEmailSender>());
+#endif
 
 builder.Services.AddScoped<SaseSyncService>();
 
