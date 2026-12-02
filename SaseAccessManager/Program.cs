@@ -85,6 +85,7 @@ builder.Services.AddHostedService<ExpirationWorker>();
 builder.Services.AddHostedService<SyncWorker>();
 
 builder.Services.AddScoped<NotificationService>();
+builder.Services.AddScoped<RenewalService>();
 builder.Services.AddHostedService<NotificationWorker>();
 
 #if !DEBUG
@@ -103,6 +104,8 @@ builder.Services.AddRazorPages();
 builder.Services.AddRazorPages(options =>
 {
     options.Conventions.AuthorizeFolder("/");
+    // Página de renovação pela chefia: anônima, protegida só pelo token assinado
+    options.Conventions.AllowAnonymousToFolder("/Renovacao");
 })
     .AddMicrosoftIdentityUI();
 #endif
