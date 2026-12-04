@@ -219,4 +219,32 @@ public class NotificationServiceTests
         Assert.All(_store.Links, l => Assert.Null(l.DH_ENVIO_AVISO));
         Assert.All(_store.Avisos, a => Assert.Null(a.DH_ENVIO_AVISO_USUARIO));
     }
+
+    [Fact]
+    public async Task LimiteEnviosPorExecucao_ParaNoLimite_ERetomaNaProximaExecucao()
+    {
+        var options = Microsoft.Extensions.Options.Options.Create(new NotificacaoOptions
+        {
+            ChaveAssinatura = RenewalTokenServiceTests.TestKey,
+            UrlBase = "https://sam.teste",
+            LimiteEnviosPorExecucao = 4
+        });
+        var service = new NotificationService(_store, _email, new RenewalTokenService(options), options,
+            NullLogger<NotificationService>.Instance);
+
+        // 3 usuários × (2 chefias + usuário) = 9 e-mails pendentes
+        AddUser(15); AddUser(14); AddUser(13);
+
+        await service.RunOnceAsync(_users, Now, Ct);
+        Assert.Equal(4, _email.Sent.Count);
+
+        await service.RunOnceAsync(_users, Now, Ct);
+        Assert.Equal(8, _email.Sent.Count);
+
+        await service.RunOnceAsync(_users, Now, Ct);
+        Assert.Equal(9, _email.Sent.Count);
+
+        // nada foi enviado duas vezes
+        Assert.Equal(9, _email.Sent.Select(m => string.Join(",", m.To) + m.HtmlBody).Distinct().Count());
+    }
 }

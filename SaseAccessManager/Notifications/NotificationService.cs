@@ -36,10 +36,19 @@ namespace SaseAccessManager.Notifications
                 .ToList();
 
             var sent = 0;
+            var limite = _options.LimiteEnviosPorExecucao;
+            bool LimiteAtingido() => limite.HasValue && sent >= limite.Value;
 
             foreach (var user in candidates)
             {
                 ct.ThrowIfCancellationRequested();
+
+                // O que não sair agora fica sem marca de envio e sai na próxima execução
+                if (LimiteAtingido())
+                {
+                    _logger.LogWarning("Aviso de expiração: limite de {Limite} e-mail(s) por execução atingido; o restante fica para a próxima execução.", limite);
+                    break;
+                }
 
                 // O próprio usuário nunca recebe link de renovação, mesmo cadastrado como chefia
                 var proprio = EmailNormalizer.Normalize(user.DS_EMAIL);
@@ -62,6 +71,9 @@ namespace SaseAccessManager.Notifications
 
                 foreach (var chefia in chefias)
                 {
+                    if (LimiteAtingido())
+                        break;
+
                     var link = await _store.GetOrCreateLinkAsync(aviso.ID_AVISO_EXPIRACAO, chefia, nowUtc, ct);
                     var kind = NotificationPolicy.Due(user.DH_EXPIRACAO, nowUtc, link.DH_ENVIO_AVISO, link.DH_ENVIO_LEMBRETE, _options);
                     if (kind is null)
@@ -79,7 +91,7 @@ namespace SaseAccessManager.Notifications
                 }
 
                 var userKind = NotificationPolicy.Due(user.DH_EXPIRACAO, nowUtc, aviso.DH_ENVIO_AVISO_USUARIO, aviso.DH_ENVIO_LEMBRETE_USUARIO, _options);
-                if (userKind is not null &&
+                if (userKind is not null && !LimiteAtingido() &&
                     await TrySendAsync(EmailTemplates.AvisoUsuario(user, nowUtc, userKind.Value), user, userKind.Value, ct))
                 {
                     await _store.MarkUserSentAsync(aviso.ID_AVISO_EXPIRACAO, userKind.Value, nowUtc, ct);

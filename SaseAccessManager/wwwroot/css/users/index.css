@@ -1659,3 +1659,58 @@ tbody tr.row-active.row-expiring td:first-child {
     .rg-item .rg-name {
         flex: 1;
     }
+
+/* ── SELO DO AVISO DE EXPIRAÇÃO (coluna Expira em; tooltip igual ao de grupos) ── */
+td[data-expire] {
+    white-space: nowrap;
+}
+
+.cycle-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    margin-left: 6px;
+    border-radius: 50%;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+    cursor: default;
+    vertical-align: middle;
+    transition: all 0.15s ease;
+}
+
+.cycle-renovado {
+    color: var(--green);
+    background: rgba(34, 212, 122, 0.10);
+    border: 1px solid rgba(34, 212, 122, 0.25);
+}
+
+.cycle-avisado {
+    color: var(--accent);
+    background: rgba(79, 140, 255, 0.10);
+    border: 1px solid rgba(79, 140, 255, 0.25);
+}
+
+.cycle-badge:hover {
+    filter: brightness(1.2);
+}
+
+.tooltip-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 4px 0;
+    font-size: 13px;
+}
+
+.tooltip-row-label {
+    color: var(--muted);
+}
+
+.tooltip-row-value {
+    color: var(--text);
+    font-weight: 500;
+    text-align: right;
+}

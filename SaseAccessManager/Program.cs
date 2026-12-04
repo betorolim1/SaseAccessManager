@@ -66,6 +66,10 @@ builder.Services.AddScoped<PostgresUserStore>();
 builder.Services.AddScoped<IAvisoStore, PostgresAvisoStore>();
 
 builder.Services.Configure<NotificacaoOptions>(builder.Configuration.GetSection(NotificacaoOptions.Section));
+#if DEBUG
+// Local: no máximo 5 avisos por execução, para não lotar a caixa de teste
+builder.Services.PostConfigure<NotificacaoOptions>(o => o.LimiteEnviosPorExecucao ??= 5);
+#endif
 builder.Services.AddSingleton<RenewalTokenService>();
 
 builder.Services.AddSingleton<IGraphTokenProvider, GraphTokenProvider>();

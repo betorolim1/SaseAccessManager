@@ -202,22 +202,26 @@
                                 else
                                 {
                                     var remaining = u.DH_EXPIRACAO - DateTime.UtcNow;
-                                    var ciclo = SaseAccessManager.Notifications.CycleTooltip.For(Model.Ciclos.GetValueOrDefault(u.ID_USUARIO_SASE));
+                                    var selo = SaseAccessManager.Notifications.CycleTooltip.Badge(Model.Ciclos.GetValueOrDefault(u.ID_USUARIO_SASE));
                                     if (remaining.TotalSeconds <= 0)
                                     {
-                                        <span class="expire-expired" title="@ciclo">Expirado</span>
+                                        <span class="expire-expired">Expirado</span>
                                     }
                                     else if (remaining.TotalDays < 1)
                                     {
-                                        <span class="expire-today" title="@ciclo">⚡ Hoje</span>
+                                        <span class="expire-today">⚡ Hoje</span>
                                     }
                                     else if (Math.Ceiling(remaining.TotalDays) <= DiasAvisoExpiracao)
                                     {
-                                        <span class="expire-soon" title="@(ciclo != null ? $"Expira em até {DiasAvisoExpiracao} dias — {ciclo}" : $"Expira em até {DiasAvisoExpiracao} dias")">⏳ @Math.Ceiling(remaining.TotalDays) dias</span>
+                                        <span class="expire-soon" title="Expira em até @DiasAvisoExpiracao dias">⏳ @Math.Ceiling(remaining.TotalDays) dias</span>
                                     }
                                     else
                                     {
-                                        <span class="expire-ok" title="@ciclo">@Math.Ceiling(remaining.TotalDays) dias</span>
+                                        <span class="expire-ok">@Math.Ceiling(remaining.TotalDays) dias</span>
+                                    }
+                                    if (selo != null)
+                                    {
+                                        <span class="cycle-badge cycle-@selo.Kind" data-cycle="@selo.Json" aria-label="@selo.Label">@(selo.Kind == "renovado" ? "↻" : "✉")</span>
                                     }
                                 }
                             </td>
@@ -1071,12 +1075,44 @@
         names.forEach(n => addItem(n, false));
     }
 
+    // Selo "Renovado"/"Avisado" da coluna Expira em: mesmo tooltip, conteúdo em linhas rótulo/valor
+    function buildCycleTooltip(data) {
+        while (groupsTooltip.firstChild) groupsTooltip.removeChild(groupsTooltip.firstChild);
+
+        const title = document.createElement('div');
+        title.className = 'tooltip-title';
+        title.textContent = data.title || '';
+        groupsTooltip.appendChild(title);
+
+        (data.rows || []).forEach(([label, value]) => {
+            const row = document.createElement('div');
+            row.className = 'tooltip-row';
+            const l = document.createElement('span');
+            l.className = 'tooltip-row-label';
+            l.textContent = label;
+            const v = document.createElement('span');
+            v.className = 'tooltip-row-value';
+            v.textContent = value;
+            row.appendChild(l);
+            row.appendChild(v);
+            groupsTooltip.appendChild(row);
+        });
+    }
+
+    const tooltipTriggers = '.groups-trigger, .cycle-badge';
+
     gridBody.addEventListener('mouseover', e => {
-        const trigger = e.target.closest('.groups-trigger');
+        const trigger = e.target.closest(tooltipTriggers);
         if (!trigger || trigger.contains(e.relatedTarget)) return;
 
-        const names = (trigger.dataset.groups || '').split('|').filter(Boolean);
-        buildGroupsTooltip(names);
+        if (trigger.classList.contains('cycle-badge')) {
+            let data;
+            try { data = JSON.parse(trigger.dataset.cycle || '{}'); } catch { return; }
+            buildCycleTooltip(data);
+        } else {
+            const names = (trigger.dataset.groups || '').split('|').filter(Boolean);
+            buildGroupsTooltip(names);
+        }
         groupsTooltip.classList.add('is-visible');
 
         const r = trigger.getBoundingClientRect();
@@ -1091,7 +1127,7 @@
     });
 
     gridBody.addEventListener('mouseout', e => {
-        const trigger = e.target.closest('.groups-trigger');
+        const trigger = e.target.closest(tooltipTriggers);
         if (!trigger || trigger.contains(e.relatedTarget)) return;
         groupsTooltip.classList.remove('is-visible');
     });
