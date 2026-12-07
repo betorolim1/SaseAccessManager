@@ -9,13 +9,12 @@ o que falta para ligar em produção e como montar o ambiente local num computad
 ## Feito
 
 - As 8 tarefas do plano estão implementadas: worker, Graph, token, página `/Renovacao`, script 08 e tooltip na grid.
-- Os 87 testes passam, incluindo os 8 de integração com o Postgres (`SAM_TEST_DB`, ver abaixo).
+- Os 86 testes passam, incluindo os 8 de integração com o Postgres (`SAM_TEST_DB`, ver abaixo).
 - Teste ponta a ponta local sem envio real: o link aparece no log, a renovação funciona,
   o link já usado é recusado, o prazo alterado pela equipe é recusado e o token adulterado é recusado.
 - Depois do plano (commit `10245af`):
-  - **Trava de envios**: `Notificacao:LimiteEnviosPorExecucao` limita os avisos e lembretes por execução.
-    O que passa do limite fica para a próxima execução, sem marca de envio.
-    Em DEBUG vale 5 se não estiver configurado (`Program.cs`, `PostConfigure`). Em produção, sem limite por padrão.
+  - **Sem limite de envios por execução** (decisão de 07/12/2026): a trava `LimiteEnviosPorExecucao` foi removida.
+    Cada execução envia tudo o que estiver pendente; na primeira saem de uma vez todos os que vencem em até 15 dias.
   - **Selo na coluna "Expira em"**: só ícone, ↻ (verde, renovado) ou ✉ (azul, avisado).
     O tooltip usa o mesmo elemento e o mesmo estilo do tooltip de Grupos: quem renovou, quando e quantos dias.
     O texto nativo "Renovado por…" saiu do `title`.
@@ -51,8 +50,6 @@ As de `AzureAd__*` (TenantId, ClientId, ClientSecret) já existem e são reaprov
 - [ ] `Notificacao__UrlBase`: a URL do SAM em produção (é a base do link).
 - [ ] `Notificacao__ChaveAssinatura`: 32 bytes aleatórios em base64. Trocar a chave invalida os links já enviados.
 - [ ] `Notificacao__EmailEquipe` (opcional): recebe um aviso a cada renovação.
-- [ ] `Notificacao__LimiteEnviosPorExecucao` (opcional): por exemplo 50 no começo. Na primeira execução saem todos
-      os que vencem em até 15 dias de uma vez.
 - [ ] `Notificacao__Habilitado=true`: **por último**, quando todo o resto estiver pronto.
 
 ### Código e deploy

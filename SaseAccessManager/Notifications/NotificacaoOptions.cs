@@ -19,12 +19,6 @@ namespace SaseAccessManager.Notifications
         /// <summary>Caixa da equipe avisada a cada renovação feita por chefia (vazio = não envia).</summary>
         public string? EmailEquipe { get; set; }
 
-        /// <summary>
-        /// Máximo de avisos/lembretes enviados por execução do worker (vazio = sem limite).
-        /// O que passar do limite fica para a próxima execução. Em DEBUG vale 5 se não configurado.
-        /// </summary>
-        public int? LimiteEnviosPorExecucao { get; set; }
-
         /// <summary>Valor vazio ou o marcador "ENV" do appsettings.</summary>
         public static bool IsUnset(string? value) =>
             string.IsNullOrWhiteSpace(value) || value.Trim().Equals("ENV", StringComparison.OrdinalIgnoreCase);
