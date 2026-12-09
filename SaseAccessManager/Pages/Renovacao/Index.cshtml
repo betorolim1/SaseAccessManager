@@ -1,0 +1,117 @@
+@page "{token?}"
+@model SaseAccessManager.Pages.Renovacao.IndexModel
+@{
+    var v = Model.View;
+    var nonce = HttpContext.Items["CSP-Nonce"];
+}
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Renovação de acesso VPN — SAM</title>
+    <link rel="stylesheet" href="~/css/renovacao.css" asp-append-version="true" />
+</head>
+<body>
+    <main class="card">
+        <header class="card-header">
+            <span class="brand">SAM</span>
+            <h1>Renovação de acesso VPN</h1>
+        </header>
+
+        @if (v.NomeCompleto != null)
+        {
+            <section class="user-box">
+                <div class="user-name">@v.NomeCompleto</div>
+                <div class="user-email">@v.EmailUsuario</div>
+            </section>
+        }
+
+        @switch (v.Status)
+        {
+            case RenewalStatus.Valido:
+            case RenewalStatus.DiasInvalidos:
+                <p>O acesso vence em <strong>@BrasiliaTime.Format(v.ExpiracaoUtc!.Value)</strong>.</p>
+                <p>Escolha por quanto tempo renovar. O novo prazo é contado a partir da data de vencimento atual.</p>
+
+                @if (v.Status == RenewalStatus.DiasInvalidos)
+                {
+                    <p class="msg msg-error">Informe um período entre @RenewalService.MinDias e @RenewalService.MaxDias dias.</p>
+                }
+
+                <form method="post" id="renewForm">
+                    <div class="duration-presets">
+                        @foreach (var p in SaseAccessManager.Pages.Renovacao.IndexModel.Presets)
+                        {
+                            <button type="button" class="preset-btn" data-days="@p">@p dias</button>
+                        }
+                    </div>
+
+                    <label for="Dias" class="form-label">Ou defina manualmente (dias)</label>
+                    <input asp-for="Dias" type="number" min="@RenewalService.MinDias" max="@RenewalService.MaxDias" required class="form-input" />
+
+                    <button type="submit" class="btn-primary" id="renewBtn">Renovar</button>
+                </form>
+
+                <p class="hint">Se não for necessário renovar, não é preciso fazer nada: o acesso será encerrado automaticamente no vencimento.</p>
+                break;
+
+            case RenewalStatus.Renovado:
+                <p class="msg msg-ok">Acesso renovado por @v.Dias dias, até <strong>@BrasiliaTime.Format(v.ExpiracaoUtc!.Value)</strong>.</p>
+                <p class="hint">Uma confirmação será enviada por e-mail. Você já pode fechar esta página.</p>
+                break;
+
+            case RenewalStatus.JaRenovado:
+                <p class="msg msg-info">
+                    Este acesso já foi renovado por @v.Renovador
+                    em @BrasiliaTime.Format(v.RenovadoEmUtc!.Value)@(v.Dias != null ? $", por {v.Dias} dias" : "").
+                </p>
+                <p class="hint">Cada aviso permite uma única renovação.</p>
+                break;
+
+            case RenewalStatus.PrazoAlterado:
+                <p class="msg msg-info">O prazo deste acesso já foi alterado pela equipe. Este link não vale mais.</p>
+                break;
+
+            case RenewalStatus.AcessoEncerrado:
+                <p class="msg msg-error">Este acesso já expirou ou foi removido. Para um novo acesso, abra um chamado no AtendeTI.</p>
+                break;
+
+            default:
+                <p class="msg msg-error">Link inválido. Confira se o endereço foi copiado inteiro do e-mail.</p>
+                break;
+        }
+    </main>
+
+    <script nonce="@nonce">
+        (function () {
+            const input = document.getElementById('Dias');
+            if (!input) return;
+
+            const presets = document.querySelectorAll('.preset-btn');
+
+            function sync() {
+                presets.forEach(b => b.classList.toggle('is-active', b.dataset.days === input.value));
+            }
+
+            presets.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    input.value = btn.dataset.days;
+                    sync();
+                });
+            });
+
+            input.addEventListener('input', sync);
+            sync();
+
+            // Evita duplo envio
+            document.getElementById('renewForm').addEventListener('submit', () => {
+                const b = document.getElementById('renewBtn');
+                b.disabled = true;
+                b.textContent = 'Renovando...';
+            });
+        })();
+    </script>
+</body>
+</html>

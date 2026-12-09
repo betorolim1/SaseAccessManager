@@ -8,6 +8,8 @@ namespace SaseAccessManager.Data
         public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
         public DbSet<TemporarySaseUser> S_USUARIO_SASE { get; set; }
+        public DbSet<AvisoExpiracao> S_AVISO_EXPIRACAO { get; set; }
+        public DbSet<LinkRenovacao> S_LINK_RENOVACAO { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -36,6 +38,40 @@ namespace SaseAccessManager.Data
                 entity.Property(e => e.DS_EMAIL_CHEFIA_2).HasColumnName("ds_email_chefia_2").HasMaxLength(254);
 
                 entity.Ignore(e => e.IsAdmin);
+            });
+
+            modelBuilder.Entity<AvisoExpiracao>(entity =>
+            {
+                entity.ToTable("s_aviso_expiracao");
+
+                entity.HasKey(e => e.ID_AVISO_EXPIRACAO);
+
+                entity.Property(e => e.ID_AVISO_EXPIRACAO).HasColumnName("id_aviso_expiracao").HasColumnType("uuid");
+                entity.Property(e => e.ID_USUARIO_SASE).HasColumnName("id_usuario_sase").HasColumnType("uuid");
+                entity.Property(e => e.DH_EXPIRACAO_REFERENCIA).HasColumnName("dh_expiracao_referencia");
+                entity.Property(e => e.DH_ENVIO_AVISO_USUARIO).HasColumnName("dh_envio_aviso_usuario");
+                entity.Property(e => e.DH_ENVIO_LEMBRETE_USUARIO).HasColumnName("dh_envio_lembrete_usuario");
+                entity.Property(e => e.DH_RENOVACAO).HasColumnName("dh_renovacao");
+                entity.Property(e => e.DS_EMAIL_RENOVADOR).HasColumnName("ds_email_renovador").HasMaxLength(254);
+                entity.Property(e => e.NR_DIAS_RENOVACAO).HasColumnName("nr_dias_renovacao");
+
+                entity.HasIndex(e => new { e.ID_USUARIO_SASE, e.DH_EXPIRACAO_REFERENCIA }).IsUnique();
+            });
+
+            modelBuilder.Entity<LinkRenovacao>(entity =>
+            {
+                entity.ToTable("s_link_renovacao");
+
+                entity.HasKey(e => e.ID_LINK_RENOVACAO);
+
+                entity.Property(e => e.ID_LINK_RENOVACAO).HasColumnName("id_link_renovacao").HasColumnType("uuid");
+                entity.Property(e => e.ID_AVISO_EXPIRACAO).HasColumnName("id_aviso_expiracao").HasColumnType("uuid");
+                entity.Property(e => e.DS_EMAIL_CHEFIA).HasColumnName("ds_email_chefia").HasMaxLength(254).IsRequired();
+                entity.Property(e => e.DH_CRIACAO).HasColumnName("dh_criacao");
+                entity.Property(e => e.DH_ENVIO_AVISO).HasColumnName("dh_envio_aviso");
+                entity.Property(e => e.DH_ENVIO_LEMBRETE).HasColumnName("dh_envio_lembrete");
+
+                entity.HasIndex(e => new { e.ID_AVISO_EXPIRACAO, e.DS_EMAIL_CHEFIA }).IsUnique();
             });
         }
     }

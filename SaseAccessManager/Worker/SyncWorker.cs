@@ -185,7 +185,7 @@ namespace SaseAccessManager.Worker
                     local.DH_TENTATIVA_REMOCAO = null;
                 }
 
-                await store.Update(local);
+                await store.UpdateSyncFields(local);
                 updated++;
             }
 

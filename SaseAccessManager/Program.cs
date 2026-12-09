@@ -6,6 +6,8 @@ using Microsoft.Extensions.Options;
 using Microsoft.Identity.Web;
 using Microsoft.Identity.Web.UI;
 using SaseAccessManager.Auth;
+using SaseAccessManager.Notifications;
+using SaseAccessManager.Notifications.Email;
 using SaseAccessManager.Cache;
 using SaseAccessManager.Data;
 using SaseAccessManager.Logging;
@@ -61,11 +63,30 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 
 builder.Services.AddScoped<PostgresUserStore>();
+builder.Services.AddScoped<IAvisoStore, PostgresAvisoStore>();
+
+builder.Services.Configure<NotificacaoOptions>(builder.Configuration.GetSection(NotificacaoOptions.Section));
+builder.Services.AddSingleton<RenewalTokenService>();
+
+builder.Services.AddSingleton<IGraphTokenProvider, GraphTokenProvider>();
+builder.Services.AddHttpClient<GraphEmailSender>();
+#if DEBUG
+// Local: nenhum e-mail chega ao destinatário real; tudo vai para Notificacao:RedirecionarPara
+builder.Services.AddTransient<IEmailSender>(sp => new RedirectingEmailSender(
+    sp.GetRequiredService<GraphEmailSender>(),
+    sp.GetRequiredService<IOptions<NotificacaoOptions>>()));
+#else
+builder.Services.AddTransient<IEmailSender>(sp => sp.GetRequiredService<GraphEmailSender>());
+#endif
 
 builder.Services.AddScoped<SaseSyncService>();
 
 builder.Services.AddHostedService<ExpirationWorker>();
 builder.Services.AddHostedService<SyncWorker>();
+
+builder.Services.AddScoped<NotificationService>();
+builder.Services.AddScoped<RenewalService>();
+builder.Services.AddHostedService<NotificationWorker>();
 
 #if !DEBUG
 builder.Services.AddAuthentication(OpenIdConnectDefaults.AuthenticationScheme)
@@ -83,6 +104,8 @@ builder.Services.AddRazorPages();
 builder.Services.AddRazorPages(options =>
 {
     options.Conventions.AuthorizeFolder("/");
+    // Página de renovação pela chefia: anônima, protegida só pelo token assinado
+    options.Conventions.AllowAnonymousToFolder("/Renovacao");
 })
     .AddMicrosoftIdentityUI();
 #endif
