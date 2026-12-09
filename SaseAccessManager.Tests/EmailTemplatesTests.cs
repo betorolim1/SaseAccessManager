@@ -68,17 +68,4 @@ public class EmailTemplatesTests
         Assert.Contains("c1@x.gov.br", msg.HtmlBody);
         Assert.Contains("90 dias", msg.HtmlBody);
     }
-
-    [Fact]
-    public void AvisoEquipe_TemQuemRenovouEPeriodo()
-    {
-        var nova = new DateTime(2027, 3, 17, 12, 0, 0, DateTimeKind.Utc);
-        var msg = EmailTemplates.AvisoEquipe("equipe@x.gov.br", User(), "c1@x.gov.br", 90, nova);
-
-        Assert.Equal(["equipe@x.gov.br"], msg.To);
-        Assert.Contains("c1@x.gov.br", msg.Subject);
-        Assert.Contains("90 dias", msg.HtmlBody);
-        Assert.Contains("17/03/2027", msg.HtmlBody);
-        Assert.Contains("maria@empresa.com.br", msg.HtmlBody);
-    }
 }

@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Options;
 using SaseAccessManager.Helper;
 using SaseAccessManager.Models;
 using SaseAccessManager.Notifications.Email;
@@ -35,17 +34,14 @@ namespace SaseAccessManager.Notifications
         private readonly IAvisoStore _store;
         private readonly IEmailSender _email;
         private readonly RenewalTokenService _tokens;
-        private readonly NotificacaoOptions _options;
         private readonly ILogger<RenewalService> _logger;
 
         public RenewalService(
-            IAvisoStore store, IEmailSender email, RenewalTokenService tokens,
-            IOptions<NotificacaoOptions> options, ILogger<RenewalService> logger)
+            IAvisoStore store, IEmailSender email, RenewalTokenService tokens, ILogger<RenewalService> logger)
         {
             _store = store;
             _email = email;
             _tokens = tokens;
-            _options = options.Value;
             _logger = logger;
         }
 
@@ -146,9 +142,6 @@ namespace SaseAccessManager.Notifications
                 .ToList();
 
             await TrySendAsync(EmailTemplates.ConfirmacaoRenovacao(user, destinatarios, renovador, dias, novaExpiracao), ct);
-
-            if (!NotificacaoOptions.IsUnset(_options.EmailEquipe))
-                await TrySendAsync(EmailTemplates.AvisoEquipe(_options.EmailEquipe!.Trim(), user, renovador, dias, novaExpiracao), ct);
         }
 
         private async Task TrySendAsync(EmailMessage message, CancellationToken ct)

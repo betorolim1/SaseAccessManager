@@ -41,10 +41,8 @@ public class RenewalServiceTests
         _tokenC2 = _tokens.Create(_store.GetOrCreateLinkAsync(aviso.ID_AVISO_EXPIRACAO, "c2@x.gov.br", Now, Ct).Result.ID_LINK_RENOVACAO);
     }
 
-    private RenewalService NewService(string? equipe = "equipe@x.gov.br") =>
-        new(_store, _email, _tokens,
-            Microsoft.Extensions.Options.Options.Create(new NotificacaoOptions { EmailEquipe = equipe }),
-            NullLogger<RenewalService>.Instance);
+    private RenewalService NewService() =>
+        new(_store, _email, _tokens, NullLogger<RenewalService>.Instance);
 
     [Theory]
     [InlineData(null)]
@@ -140,25 +138,13 @@ public class RenewalServiceTests
         Assert.Equal(RenewalStatus.Renovado, (await NewService().RenewAsync(_tokenC1, 365, Now, Ct)).Status);
 
     [Fact]
-    public async Task Renew_EnviaConfirmacaoParaChefiasEUsuario_EAvisoEquipe()
+    public async Task Renew_EnviaSoAConfirmacaoParaChefiasEUsuario()
     {
         await NewService().RenewAsync(_tokenC1, 90, Now, Ct);
 
-        var confirmacao = Assert.Single(_email.Sent, m => m.Subject.Contains("renovado até"));
+        var confirmacao = Assert.Single(_email.Sent);
+        Assert.Contains("renovado até", confirmacao.Subject);
         Assert.Equal(["c1@x.gov.br", "c2@x.gov.br", "fulano@empresa.com.br"], confirmacao.To);
-        var equipe = Assert.Single(_email.To("equipe@x.gov.br"));
-        Assert.Contains("c1@x.gov.br", equipe.Subject);
-    }
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("ENV")]
-    public async Task Renew_SemEmailEquipe_NaoEnviaParaEquipe(string? equipe)
-    {
-        await NewService(equipe).RenewAsync(_tokenC1, 90, Now, Ct);
-
-        Assert.Single(_email.Sent);
     }
 
     [Fact]
@@ -186,14 +172,14 @@ public class RenewalServiceTests
     }
 
     [Fact]
-    public async Task Renew_TimeoutNoEmail_AindaRetornaRenovado_EAvisaEquipe()
+    public async Task Renew_TimeoutNoEmail_AindaRetornaRenovado()
     {
         _email.TimeoutFor.Add("c1@x.gov.br");
 
         var view = await NewService().RenewAsync(_tokenC1, 30, Now, Ct);
 
         Assert.Equal(RenewalStatus.Renovado, view.Status);
-        Assert.Single(_email.To("equipe@x.gov.br"));
+        Assert.Equal(Exp.AddDays(30), _user.DH_EXPIRACAO);
     }
 
     [Fact]
@@ -205,7 +191,7 @@ public class RenewalServiceTests
         var view = await NewService().RenewAsync(_tokenC1, 30, Now, cts.Token);
 
         Assert.Equal(RenewalStatus.Renovado, view.Status);
-        Assert.Equal(2, _email.Sent.Count);
+        Assert.Single(_email.Sent);
     }
 
     [Fact]
@@ -224,7 +210,6 @@ public class RenewalServiceTests
     public async Task Renew_FalhaNoEmail_AindaRetornaRenovado()
     {
         _email.FailFor.Add("c1@x.gov.br");
-        _email.FailFor.Add("equipe@x.gov.br");
 
         var view = await NewService().RenewAsync(_tokenC1, 30, Now, Ct);
 

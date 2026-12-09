@@ -56,20 +56,6 @@ namespace SaseAccessManager.Notifications
             return new EmailMessage(to, $"Acesso VPN de {nome} renovado até {data}", Html(body));
         }
 
-        public static EmailMessage AvisoEquipe(string equipe, TemporarySaseUser u, string renovador, int dias, DateTime novaExpiracaoUtc)
-        {
-            var nome = NomeCompleto(u);
-            var data = BrasiliaTime.Format(novaExpiracaoUtc);
-
-            var body =
-                $"<p>A chefia <strong>{E(renovador)}</strong> renovou o acesso à VPN de {E(nome)} ({E(u.DS_EMAIL)}) " +
-                $"por {dias} dias.</p>" +
-                $"<p>Nova data de expiração: <strong>{data}</strong>.</p>" +
-                Rodape;
-
-            return new EmailMessage([equipe], $"[SAM] {renovador} renovou o acesso de {nome} por {dias} dias", Html(body));
-        }
-
         private static string Prazo(TemporarySaseUser u, DateTime nowUtc)
         {
             var dias = BrasiliaTime.DiasRestantes(u.DH_EXPIRACAO, nowUtc);

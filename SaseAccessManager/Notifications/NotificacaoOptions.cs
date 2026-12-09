@@ -16,9 +16,6 @@ namespace SaseAccessManager.Notifications
         /// <summary>Só em DEBUG: todos os e-mails vão para este endereço.</summary>
         public string? RedirecionarPara { get; set; }
 
-        /// <summary>Caixa da equipe avisada a cada renovação feita por chefia (vazio = não envia).</summary>
-        public string? EmailEquipe { get; set; }
-
         /// <summary>Valor vazio ou o marcador "ENV" do appsettings.</summary>
         public static bool IsUnset(string? value) =>
             string.IsNullOrWhiteSpace(value) || value.Trim().Equals("ENV", StringComparison.OrdinalIgnoreCase);

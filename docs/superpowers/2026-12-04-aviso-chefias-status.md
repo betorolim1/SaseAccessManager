@@ -9,12 +9,14 @@ o que falta para ligar em produção e como montar o ambiente local num computad
 ## Feito
 
 - As 8 tarefas do plano estão implementadas: worker, Graph, token, página `/Renovacao`, script 08 e tooltip na grid.
-- Os 86 testes passam, incluindo os 8 de integração com o Postgres (`SAM_TEST_DB`, ver abaixo).
+- Os 82 testes passam, incluindo os 8 de integração com o Postgres (`SAM_TEST_DB`, ver abaixo).
 - Teste ponta a ponta local sem envio real: o link aparece no log, a renovação funciona,
   o link já usado é recusado, o prazo alterado pela equipe é recusado e o token adulterado é recusado.
 - Depois do plano (commit `10245af`):
   - **Sem limite de envios por execução** (decisão de 07/12/2026): a trava `LimiteEnviosPorExecucao` foi removida.
     Cada execução envia tudo o que estiver pendente; na primeira saem de uma vez todos os que vencem em até 15 dias.
+  - **Sem e-mail para a equipe** (decisão de 09/12/2026): o `EmailEquipe` foi removido. A renovação gera só a confirmação
+    para as chefias e o usuário; quem quiser acompanhar olha a caixa remetente.
   - **Selo na coluna "Expira em"**: só ícone, ↻ (verde, renovado) ou ✉ (azul, avisado).
     O tooltip usa o mesmo elemento e o mesmo estilo do tooltip de Grupos: quem renovou, quando e quantos dias.
     O texto nativo "Renovado por…" saiu do `title`.
@@ -46,10 +48,9 @@ o que falta para ligar em produção e como montar o ambiente local num computad
 
 ### Variáveis de ambiente do container
 As de `AzureAd__*` (TenantId, ClientId, ClientSecret) já existem e são reaproveitadas pelo Graph.
-- [ ] `Notificacao__Remetente`: a caixa remetente.
+- [ ] `Notificacao__Remetente`: `sase-am-naoresponda@agro.gov.br` (caixa criada em 09/12/2026).
 - [ ] `Notificacao__UrlBase`: a URL do SAM em produção (é a base do link).
 - [ ] `Notificacao__ChaveAssinatura`: 32 bytes aleatórios em base64. Trocar a chave invalida os links já enviados.
-- [ ] `Notificacao__EmailEquipe` (opcional): recebe um aviso a cada renovação.
 - [ ] `Notificacao__Habilitado=true`: **por último**, quando todo o resto estiver pronto.
 
 ### Código e deploy
