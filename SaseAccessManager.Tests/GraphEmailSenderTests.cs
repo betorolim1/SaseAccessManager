@@ -51,7 +51,7 @@ public class GraphEmailSenderTests
         Assert.Equal(["a@x.gov.br", "b@x.gov.br"],
             message.GetProperty("toRecipients").EnumerateArray()
                 .Select(r => r.GetProperty("emailAddress").GetProperty("address").GetString()));
-        Assert.False(json.RootElement.GetProperty("saveToSentItems").GetBoolean());
+        Assert.True(json.RootElement.GetProperty("saveToSentItems").GetBoolean());
     }
 
     [Fact]

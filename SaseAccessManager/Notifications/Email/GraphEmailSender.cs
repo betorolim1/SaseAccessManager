@@ -34,7 +34,8 @@ namespace SaseAccessManager.Notifications.Email
                     body = new { contentType = "HTML", content = message.HtmlBody },
                     toRecipients = message.To.Select(a => new { emailAddress = new { address = a } })
                 },
-                saveToSentItems = false
+                // Cópia nos Itens Enviados da caixa remetente: a equipe acompanha os envios por lá
+                saveToSentItems = true
             };
 
             using var request = new HttpRequestMessage(HttpMethod.Post, url)
