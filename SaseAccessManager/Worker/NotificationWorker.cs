@@ -83,11 +83,19 @@ namespace SaseAccessManager.Worker
             var nowUtc = DateTime.UtcNow;
             var nowBrasilia = BrasiliaTime.ToBrasilia(nowUtc);
 
-            var next = nowBrasilia.Date.AddHours(_options.CurrentValue.HoraExecucao);
+            var hora = _options.CurrentValue.HoraExecucao;
+            var next = nowBrasilia.Date.AddHours(hora);
             if (nowBrasilia >= next)
                 next = next.AddDays(1);
 
-            await Task.Delay(next - nowBrasilia, token);
+            var delay = next - nowBrasilia;
+
+            // Mostra no modal Logs o horário que vale de fato (appsettings ou variável de ambiente)
+            _logger.LogInformation(
+                "Próximo aviso de expiração em {Delay} ({NextRun:dd/MM/yyyy HH:mm}, Brasília; Notificacao:HoraExecucao = {Hora}).",
+                delay, next, hora);
+
+            await Task.Delay(delay, token);
         }
     }
 }
