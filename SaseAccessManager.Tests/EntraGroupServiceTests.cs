@@ -61,6 +61,7 @@ public class EntraGroupServiceTests
     [InlineData("fulano@mdaunmanaged.online", "fulano@mdaunmanaged.online")]
     [InlineData("fulano@apoio.mpa.gov.br", "fulano@mpa.gov.br")]
     [InlineData("fulano@mpa.gov.br", "fulano@mpa.gov.br")]
+    [InlineData("fulano@inmet.gov.br", "fulano@inmet.gov.br")]
     [InlineData("  Fulano.Silva@AGRO.gov.br ", "fulano.silva@agricultura.gov.br")]
     public void MapearParaUpn_DominiosDoEntra(string email, string upn) =>
         Assert.Equal(upn, EntraGroupService.MapearParaUpn(email));
@@ -70,7 +71,6 @@ public class EntraGroupServiceTests
     [InlineData("x@iblsoft.com")]
     [InlineData("x@gestao.gov.br")]
     [InlineData("x@gmail.com")]
-    [InlineData("x@inmet.gov.br")]
     [InlineData("sem-arroba")]
     [InlineData("@agro.gov.br")]
     [InlineData("")]

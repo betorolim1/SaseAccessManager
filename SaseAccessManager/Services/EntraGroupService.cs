@@ -55,6 +55,7 @@ namespace SaseAccessManager.Services
             ["mdaunmanaged.online"] = "mdaunmanaged.online",
             ["apoio.mpa.gov.br"] = "mpa.gov.br",
             ["mpa.gov.br"] = "mpa.gov.br",
+            ["inmet.gov.br"] = "inmet.gov.br",
         };
 
         private readonly HttpClient _http;
