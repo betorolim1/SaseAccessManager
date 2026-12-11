@@ -36,7 +36,38 @@ namespace SaseAccessManager.Worker
                 {
                     _logger.LogError(ex, "Erro ao executar sincronização SASE.");
                 }
+
+                // Independente da limpeza de órfãos: uma falha numa não impede a outra
+                try
+                {
+                    await ReconcileEntraGroup(stoppingToken);
+                }
+                catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
+                {
+                    _logger.LogError(ex, "Erro na reconciliação do grupo do Entra: {Erro}", ex.GetBaseException().Message);
+                }
             }
+        }
+
+        /// <summary>Alinha o grupo "Allow Sase VPN" com os ativos do SAM (respeita EntraGroup:DryRun e a trava).</summary>
+        private async Task ReconcileEntraGroup(CancellationToken ct)
+        {
+            using var scope = _provider.CreateScope();
+            var reconciler = scope.ServiceProvider.GetRequiredService<EntraGroupReconciler>();
+
+            if (!reconciler.Enabled)
+                return;
+
+            var store = scope.ServiceProvider.GetRequiredService<PostgresUserStore>();
+            var plan = await reconciler.CalcularAsync(await store.GetAll(), ct);
+
+            if (plan.ToAdd.Count == 0 && plan.ToRemove.Count == 0)
+            {
+                _logger.LogInformation("Grupo Entra alinhado com o SAM ({Membros} membro(s)).", plan.Membros);
+                return;
+            }
+
+            await reconciler.AplicarAsync(plan, "SyncWorker", ct);
         }
 
         private async Task ExecuteSync(CancellationToken ct)

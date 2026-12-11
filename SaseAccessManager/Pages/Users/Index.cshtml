@@ -124,6 +124,13 @@
         </div>
     }
 
+    @if (Model.AvisoSegredoEntra is not null)
+    {
+        <div class="alert-warning">
+            ⚠ @Model.AvisoSegredoEntra
+        </div>
+    }
+
     <!-- TABLE -->
     <div class="table-wrap">
         <div class="table-toolbar">
@@ -456,6 +463,13 @@
                         Selecionar todos
                     </label>
                     <div id="syncList" class="sync-list"></div>
+
+                    <div id="syncGroup" class="sync-group hidden">
+                        <div class="sync-group-title">Grupo Allow Sase VPN (Entra ID)</div>
+                        <div id="syncGroupSummary" class="sync-summary"></div>
+                        <div id="syncGroupWarning" class="sync-warning hidden"></div>
+                        <div id="syncGroupList" class="sync-list hidden"></div>
+                    </div>
                 </div>
             </div>
             <div class="modal-actions">
@@ -817,7 +831,15 @@
     const syncSelectAll = document.getElementById('syncSelectAll');
     const syncSelectWrap = document.getElementById('syncSelectAllWrap');
     const confirmSyncBtn = document.getElementById('confirmSyncBtn');
+    const syncGroup = document.getElementById('syncGroup');
+    const syncGroupSummary = document.getElementById('syncGroupSummary');
+    const syncGroupWarning = document.getElementById('syncGroupWarning');
+    const syncGroupList = document.getElementById('syncGroupList');
     const LIMITE_AVISO = 15;
+
+    // Mudanças pendentes no grupo do Entra (0 = nada a aplicar) e se é só simulação
+    let groupPending = 0;
+    let groupDryRun = false;
 
     function syncChecked() {
         return Array.from(syncList.querySelectorAll('.sync-checkbox:checked'));
@@ -825,8 +847,12 @@
 
     function updateSyncConfirm() {
         const n = syncChecked().length;
-        confirmSyncBtn.disabled = n === 0;
-        confirmSyncBtn.textContent = n === 0 ? 'Confirmar remoção' : `Remover ${n} usuário(s)`;
+        const partes = [];
+        if (n > 0) partes.push(`Remover ${n} do SASE`);
+        if (groupPending > 0) partes.push(groupDryRun ? 'simular grupo' : 'aplicar grupo');
+
+        confirmSyncBtn.disabled = partes.length === 0;
+        confirmSyncBtn.textContent = partes.length === 0 ? 'Confirmar' : partes.join(' + ');
         const total = syncList.querySelectorAll('.sync-checkbox').length;
         syncSelectAll.checked = total > 0 && n === total;
     }
@@ -837,9 +863,55 @@
         syncContent.classList.add('hidden');
         syncWarning.classList.add('hidden');
         syncSelectWrap.classList.add('hidden');
+        syncList.classList.remove('hidden');
         while (syncList.firstChild) syncList.removeChild(syncList.firstChild);
+        syncGroup.classList.add('hidden');
+        syncGroupWarning.classList.add('hidden');
+        syncGroupList.classList.add('hidden');
+        while (syncGroupList.firstChild) syncGroupList.removeChild(syncGroupList.firstChild);
+        groupPending = 0;
+        groupDryRun = false;
         confirmSyncBtn.disabled = true;
-        confirmSyncBtn.textContent = 'Confirmar remoção';
+        confirmSyncBtn.textContent = 'Confirmar';
+    }
+
+    function addGroupItem(sinal, upn, cls) {
+        const item = document.createElement('div');
+        item.className = 'sync-item sync-group-item ' + cls;
+        item.textContent = `${sinal} ${upn}`;
+        syncGroupList.appendChild(item);
+    }
+
+    // Prévia do grupo "Allow Sase VPN" (null = integração desligada)
+    function renderGroup(g) {
+        if (!g) return;
+        syncGroup.classList.remove('hidden');
+
+        if (g.error) {
+            syncGroupSummary.textContent = 'Erro: ' + g.error;
+            return;
+        }
+
+        const add = g.adicionar.length;
+        const rem = g.remover.length;
+        groupDryRun = g.dryRun;
+        groupPending = add + (g.bloqueio ? 0 : rem);
+
+        syncGroupSummary.textContent =
+            `${add} a adicionar ao grupo, ${rem} a remover do grupo (${g.membros} membro(s) hoje).` +
+            (g.dryRun ? ' Modo simulação (DryRun): nada será alterado, só registrado nos logs.' : '');
+
+        if (g.bloqueio) {
+            syncGroupWarning.textContent =
+                `⚠ Remoções bloqueadas pela trava de segurança: ${g.bloqueio} Só as adições serão feitas.`;
+            syncGroupWarning.classList.remove('hidden');
+        }
+
+        if (add + rem > 0) {
+            g.adicionar.forEach(u => addGroupItem('+', u, 'sync-group-add'));
+            g.remover.forEach(u => addGroupItem('−', u, 'sync-group-rem'));
+            syncGroupList.classList.remove('hidden');
+        }
     }
 
     async function loadOrphans() {
@@ -850,6 +922,18 @@
                 headers: { 'Accept': 'application/json' }
             });
             const data = await res.json();
+
+            // Falha só nos órfãos: mostra o erro e segue com a prévia do grupo do Entra
+            if (res.ok && data.error && data.grupo) {
+                syncLoading.classList.add('hidden');
+                syncError.textContent = 'Erro: ' + data.error;
+                syncError.classList.remove('hidden');
+                syncContent.classList.remove('hidden');
+                syncList.classList.add('hidden');
+                renderGroup(data.grupo);
+                updateSyncConfirm();
+                return;
+            }
 
             if (!res.ok || data.error)
                 throw new Error(data.error || `Erro HTTP ${res.status}`);
@@ -865,11 +949,14 @@
                 `${data.orphans.length} órfão(s) encontrado(s) entre ${data.saseTotal} usuários do SASE.` +
                 (ignorados.length ? ` Ignorados: ${ignorados.join(', ')}.` : '');
 
+            renderGroup(data.grupo);
+
             if (data.orphans.length === 0) {
                 const empty = document.createElement('div');
                 empty.className = 'sync-empty';
                 empty.textContent = '✓ Nada a remover: o SASE está alinhado com o SAM.';
                 syncList.appendChild(empty);
+                updateSyncConfirm();
                 return;
             }
 
@@ -925,13 +1012,29 @@
 
     confirmSyncBtn.addEventListener('click', () => {
         const selected = syncChecked();
-        if (selected.length === 0) return;
+        if (selected.length === 0 && groupPending === 0) return;
 
-        if (!confirm(`Confirma a exclusão de ${selected.length} usuário(s) do Harmony SASE? Esta ação não pode ser desfeita.`))
+        const acoes = [];
+        if (selected.length > 0)
+            acoes.push(`a exclusão de ${selected.length} usuário(s) do Harmony SASE (não pode ser desfeita)`);
+        if (groupPending > 0)
+            acoes.push(groupDryRun
+                ? 'a simulação das mudanças no grupo Allow Sase VPN'
+                : `${groupPending} mudança(s) no grupo Allow Sase VPN do Entra`);
+
+        if (!confirm(`Confirma ${acoes.join(' e ')}?`))
             return;
 
         const form = document.getElementById('syncForm');
-        form.querySelectorAll('input[name="ids"]').forEach(i => i.remove());
+        form.querySelectorAll('input[name="ids"], input[name="aplicarGrupo"]').forEach(i => i.remove());
+
+        if (groupPending > 0) {
+            const g = document.createElement('input');
+            g.type = 'hidden';
+            g.name = 'aplicarGrupo';
+            g.value = 'true';
+            form.appendChild(g);
+        }
         selected.forEach(cb => {
             const input = document.createElement('input');
             input.type = 'hidden';

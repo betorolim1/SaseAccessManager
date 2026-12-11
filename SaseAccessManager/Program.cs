@@ -81,6 +81,13 @@ builder.Services.AddTransient<IEmailSender>(sp => sp.GetRequiredService<GraphEma
 
 builder.Services.AddScoped<SaseSyncService>();
 
+// Grupo "Allow Sase VPN" do Entra ID (app SAM-Graph). Com EntraGroup:Enabled = false nada muda.
+builder.Services.AddHttpContextAccessor();
+builder.Services.Configure<EntraGroupOptions>(builder.Configuration.GetSection(EntraGroupOptions.Section));
+builder.Services.AddSingleton<IEntraGroupTokenProvider, EntraGroupTokenProvider>();
+builder.Services.AddHttpClient<IEntraGroupService, EntraGroupService>();
+builder.Services.AddScoped<EntraGroupReconciler>();
+
 builder.Services.AddHostedService<ExpirationWorker>();
 builder.Services.AddHostedService<SyncWorker>();
 

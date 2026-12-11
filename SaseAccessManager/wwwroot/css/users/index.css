@@ -1714,3 +1714,48 @@ td[data-expire] {
     font-weight: 500;
     text-align: right;
 }
+
+/* ── Banner: segredo do SAM-Graph perto de vencer ── */
+.alert-warning {
+    background: rgba(255,181,71,0.08);
+    border: 1px solid rgba(255,181,71,0.3);
+    color: var(--amber);
+    padding: 12px 16px;
+    border-radius: var(--radius);
+    margin-bottom: 20px;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+/* ── Sincronização: grupo Allow Sase VPN ── */
+.sync-group {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+}
+
+.sync-group-title {
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: var(--muted);
+    margin-bottom: 8px;
+}
+
+.sync-group-item {
+    cursor: default;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 12px;
+}
+
+.sync-group-add {
+    color: var(--green);
+}
+
+.sync-group-rem {
+    color: #ff8a9d;
+}
