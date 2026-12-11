@@ -18,10 +18,59 @@ namespace SaseAccessManager.Services
             "apoio.agro.gov.br"
         };
 
-        public UserService(PostgresUserStore store, ISaseClient sase)
+        private readonly IEntraGroupService _group;
+        private readonly IHttpContextAccessor _http;
+        private readonly ILogger<UserService> _logger;
+
+        public UserService(
+            PostgresUserStore store, ISaseClient sase, IEntraGroupService group,
+            IHttpContextAccessor http, ILogger<UserService> logger)
         {
             _store = store;
             _sase = sase;
+            _group = group;
+            _http = http;
+            _logger = logger;
+        }
+
+        /// <summary>Quem disparou a operação, para o log do grupo do Entra.</summary>
+        private string Origem => _http.HttpContext is { } ctx
+            ? $"manual por {ctx.User.Identity?.Name ?? "usuário desconhecido"}"
+            : "ExpirationWorker";
+
+        private const string GrupoEntra = "grupo Allow Sase VPN do Entra";
+
+        /// <summary>
+        /// Tira do grupo do Entra, exceto se outra conta ativa no SAM (ou da whitelist) leva ao mesmo UPN:
+        /// a pessoa continua com acesso pela outra conta.
+        /// </summary>
+        private async Task<EntraGroupResult> RemoverDoGrupoSeLivre(string email, Guid ignorarId, string origem)
+        {
+            if (!_group.Enabled)
+                return EntraGroupResult.Desabilitado;
+
+            var upn = EntraGroupService.MapearParaUpn(email);
+
+            if (upn is not null)
+            {
+                var users = await _store.GetAll();
+
+                var outraConta = users
+                    .Where(u => u.ST_USUARIO == UserStatus.Active && u.ID_USUARIO_SASE != ignorarId)
+                    .Select(u => u.DS_EMAIL)
+                    .Concat(SaseSyncService.WhitelistEmails)
+                    .FirstOrDefault(e => string.Equals(EntraGroupService.MapearParaUpn(e), upn, StringComparison.OrdinalIgnoreCase));
+
+                if (outraConta is not null)
+                {
+                    _logger.LogInformation(
+                        "Grupo Entra: {Email} mantido no grupo porque {Outra} também leva ao UPN {Upn} ({Origem}).",
+                        email, outraConta, upn, origem);
+                    return new EntraGroupResult(EntraGroupStatus.Ignorado, upn);
+                }
+            }
+
+            return await _group.RemoverAsync(email, origem);
         }
 
         private static readonly System.ComponentModel.DataAnnotations.EmailAddressAttribute EmailValidator = new();
@@ -114,6 +163,39 @@ namespace SaseAccessManager.Services
                 DS_EMAIL_CHEFIA_2 = chefias.Chefia2
             };
 
+            return await ConcederComGrupoEntra(user, () => CriarNoSase(user, accessGroups));
+        }
+
+        /// <summary>
+        /// Ordem da concessão: 1) grupo do Entra → 2) Harmony. Se o grupo falhar, nem chama o Harmony;
+        /// se o Harmony falhar (erro ou exceção), desfaz a entrada no grupo.
+        /// </summary>
+        private async Task<OperationResult<TemporarySaseUser>> ConcederComGrupoEntra(
+            TemporarySaseUser user, Func<Task<OperationResult<TemporarySaseUser>>> concederNoHarmony)
+        {
+            var origem = Origem;
+            var grupo = await _group.AdicionarAsync(user.DS_EMAIL, origem);
+            if (grupo.Falhou)
+                return OperationResult<TemporarySaseUser>.Fail($"Erro ao adicionar ao {GrupoEntra}: {grupo.Error}");
+
+            var desfazer = grupo.Status == EntraGroupStatus.Ok;
+            try
+            {
+                var result = await concederNoHarmony();
+                if (result.Success)
+                    desfazer = false;
+                return result;
+            }
+            finally
+            {
+                if (desfazer)
+                    await RemoverDoGrupoSeLivre(user.DS_EMAIL, user.ID_USUARIO_SASE, $"{origem}, desfazendo após falha no Harmony");
+            }
+        }
+
+        private async Task<OperationResult<TemporarySaseUser>> CriarNoSase(TemporarySaseUser user, List<string> accessGroups)
+        {
+            var email = user.DS_EMAIL;
             var request = BuildSaseRequest(user);
             var result = await _sase.CreateUser(request);
 
@@ -189,6 +271,10 @@ namespace SaseAccessManager.Services
             // A API do SASE recusa exclusão de Admin — não tenta, não marca Erro
             if (user.IsAdmin)
                 return OperationResult.Fail("Usuários Admin não podem ser removidos pelo sistema.");
+
+            // 1) grupo do Entra → 2) Harmony. Falha no grupo já fica no log como erro e não impede
+            // a remoção do Harmony: a reconciliação do SyncWorker corrige depois.
+            await RemoverDoGrupoSeLivre(user.DS_EMAIL, user.ID_USUARIO_SASE, Origem);
 
             var result = await _sase.DeleteUser(user.ID_USUARIO_PERIMETER!);
 
@@ -288,6 +374,11 @@ namespace SaseAccessManager.Services
                 DS_EMAIL_CHEFIA_2 = chefias.Chefia2
             };
 
+            // Já existe no Harmony: só falta o grupo do Entra para conseguir logar
+            var grupo = await _group.AdicionarAsync(email, Origem);
+            if (grupo.Falhou)
+                return OperationResult<TemporarySaseUser>.Fail($"Erro ao adicionar ao {GrupoEntra}: {grupo.Error}");
+
             await _store.Add(user);
 
             return OperationResult<TemporarySaseUser>.Ok(user);
@@ -376,6 +467,11 @@ namespace SaseAccessManager.Services
                 return OperationResult<TemporarySaseUser>.Fail(
                     "Já existe um usuário ativo com este e-mail. Remova-o antes de reativar este registro.");
 
+            return await ConcederComGrupoEntra(user, () => ReativarNoSase(user, durationDays));
+        }
+
+        private async Task<OperationResult<TemporarySaseUser>> ReativarNoSase(TemporarySaseUser user, int durationDays)
+        {
             var request = BuildSaseRequest(user);
             var result = await _sase.CreateUser(request);
 

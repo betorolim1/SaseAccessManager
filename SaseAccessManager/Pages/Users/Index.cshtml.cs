@@ -6,7 +6,10 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using SaseAccessManager.Cache;
 using SaseAccessManager.DTOs;
+using Microsoft.Extensions.Options;
+using SaseAccessManager.Helper;
 using SaseAccessManager.Models;
+using SaseAccessManager.Options;
 using SaseAccessManager.Services;
 
 namespace SaseAccessManager.Pages.Users;
@@ -39,9 +42,16 @@ public class IndexModel : PageModel
     public Dictionary<Guid, CycleSummary> Ciclos { get; private set; } = new();
 
 
+    /// <summary>Aviso do vencimento do segredo do SAM-Graph (null = nada a avisar).</summary>
+    public string? AvisoSegredoEntra { get; private set; }
+
+    private readonly EntraGroupReconciler _grupo;
+    private readonly EntraGroupOptions _grupoOptions;
+
     public IndexModel(
         PostgresUserStore store, UserService service, ISaseGroupCache groupCache,
-        SaseSyncService sync, IAvisoStore avisos, ILogger<IndexModel> logger)
+        SaseSyncService sync, IAvisoStore avisos, ILogger<IndexModel> logger,
+        EntraGroupReconciler grupo, IOptionsSnapshot<EntraGroupOptions> grupoOptions)
     {
         _store = store;
         _service = service;
@@ -49,6 +59,30 @@ public class IndexModel : PageModel
         _sync = sync;
         _avisos = avisos;
         _logger = logger;
+        _grupo = grupo;
+        _grupoOptions = grupoOptions.Value;
+    }
+
+    /// <summary>Texto do banner quando faltam menos de 30 dias para o segredo do SAM-Graph vencer.</summary>
+    public static string? MontarAvisoSegredo(EntraGroupOptions o, DateOnly hojeBrasilia)
+    {
+        if (!o.Enabled || o.SecretExpiresOn is not { } vence)
+            return null;
+
+        var dias = DateOnly.FromDateTime(vence).DayNumber - hojeBrasilia.DayNumber;
+        if (dias >= EntraGroupOptions.DiasAvisoSegredo)
+            return null;
+
+        var quando = dias switch
+        {
+            < 0 => $"venceu em {vence:dd/MM/yyyy}",
+            0 => "vence hoje",
+            1 => $"vence amanhã ({vence:dd/MM/yyyy})",
+            _ => $"vence em {dias} dias ({vence:dd/MM/yyyy})"
+        };
+
+        return $"O segredo do app SAM-Graph (grupo Allow Sase VPN) {quando}. " +
+               "Gere um novo no Entra ID e atualize a variável EntraGroup__ClientSecret e o EntraGroup:SecretExpiresOn.";
     }
 
     /// <summary>
@@ -67,7 +101,8 @@ public class IndexModel : PageModel
                     .Select(o => new { id = o.Id, email = o.Email }),
                 admins = report.Admins.Count,
                 whitelisted = report.Whitelisted.Count,
-                saseTotal = report.SaseCount
+                saseTotal = report.SaseCount,
+                grupo = await PreviaGrupoEntra(ct)
             });
         }
         catch (Exception ex)
@@ -79,6 +114,11 @@ public class IndexModel : PageModel
                 ? ex.Message
                 : "Não foi possível consultar o SASE agora. Veja os logs para detalhes.";
 
+            // A prévia do grupo do Entra não depende do SASE: continua aparecendo mesmo com a falha dos órfãos
+            var grupo = await PreviaGrupoEntra(ct);
+            if (grupo is not null)
+                return new JsonResult(new { error = msg, grupo });
+
             return new JsonResult(new { error = msg }) { StatusCode = 500 };
         }
     }
@@ -87,18 +127,101 @@ public class IndexModel : PageModel
     /// Confirmação da sincronização manual. Os órfãos são recalculados aqui:
     /// só é removido quem estava na lista mostrada E continua órfão agora.
     /// </summary>
-    public async Task<IActionResult> OnPostSyncOrphans(List<string>? ids)
+    public async Task<IActionResult> OnPostSyncOrphans(List<string>? ids, bool aplicarGrupo = false)
     {
         var quem = User.Identity?.Name ?? "usuário desconhecido";
         var selecionados = (ids ?? []).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        aplicarGrupo = aplicarGrupo && _grupo.Enabled;
 
-        if (selecionados.Count == 0)
+        if (selecionados.Count == 0 && !aplicarGrupo)
         {
             ToastMessage = "Nenhum usuário selecionado para remoção.";
             ToastType = "error";
             return RedirectToPage();
         }
 
+        // Órfãos e grupo são independentes: o resultado de cada um vira uma parte do aviso
+        var partes = new List<string>();
+        var houveErro = false;
+
+        if (selecionados.Count > 0)
+            houveErro |= await RemoverOrfaosSelecionados(selecionados, quem, partes);
+
+        if (aplicarGrupo)
+            houveErro |= await ReconciliarGrupoManual(quem, partes);
+
+        ToastMessage = string.Join("\n", partes);
+        ToastType = houveErro ? "error" : "success";
+
+        return RedirectToPage();
+    }
+
+    /// <summary>Prévia do grupo do Entra para o modal; null com a integração desligada.</summary>
+    private async Task<object?> PreviaGrupoEntra(CancellationToken ct)
+    {
+        if (!_grupo.Enabled)
+            return null;
+
+        try
+        {
+            var plan = await _grupo.CalcularAsync(await _store.GetAll(), ct);
+
+            return new
+            {
+                adicionar = plan.ToAdd.Select(a => a.Upn),
+                remover = plan.ToRemove.Select(m => m.Upn),
+                membros = plan.Membros,
+                bloqueio = plan.Bloqueio,
+                dryRun = _grupo.DryRun
+            };
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            _logger.LogError(ex, "Erro ao calcular a prévia do grupo do Entra.");
+            var msg = ex is InvalidOperationException
+                ? ex.Message
+                : "Não foi possível consultar o grupo do Entra agora. Veja os logs para detalhes.";
+            return new { error = msg };
+        }
+    }
+
+    /// <summary>Recalcula e aplica a reconciliação do grupo (mesma trava e mesmo DryRun do SyncWorker).</summary>
+    private async Task<bool> ReconciliarGrupoManual(string quem, List<string> partes)
+    {
+        try
+        {
+            var plan = await _grupo.CalcularAsync(await _store.GetAll());
+
+            _logger.LogWarning(
+                "Reconciliação manual do grupo do Entra iniciada por {Quem}: {Add} a adicionar, {Rem} a remover.",
+                quem, plan.ToAdd.Count, plan.ToRemove.Count);
+
+            var r = await _grupo.AplicarAsync(plan, $"manual por {quem}");
+
+            var texto = (r.DryRun ? "Grupo Entra [simulação, nada alterado]: " : "Grupo Entra: ")
+                + $"{r.Adicionados} adicionado(s), {r.Removidos} removido(s)"
+                + (r.NaoEncontrados > 0 ? $", {r.NaoEncontrados} não encontrado(s) no Entra" : "")
+                + (r.RemocoesBloqueadas ? ". Remoções bloqueadas pela trava de segurança" : "")
+                + ".";
+
+            if (r.Erros > 0)
+                texto += $" {r.Erros} falha(s):\n" + string.Join("\n", r.Falhas.Take(10).Select(f => "• " + f));
+
+            partes.Add(texto);
+            return r.Erros > 0 || r.RemocoesBloqueadas;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Erro na reconciliação manual do grupo do Entra iniciada por {Quem}.", quem);
+            partes.Add(ex is InvalidOperationException
+                ? ex.Message
+                : "Erro ao reconciliar o grupo do Entra. Veja os logs para detalhes.");
+            return true;
+        }
+    }
+
+    private async Task<bool> RemoverOrfaosSelecionados(HashSet<string> selecionados, string quem, List<string> partes)
+    {
         try
         {
             var report = await _sync.FindOrphansAsync();
@@ -117,26 +240,22 @@ public class IndexModel : PageModel
 
             if (errors == 0)
             {
-                ToastMessage = $"Sincronização concluída: {removed} usuário(s) removido(s) do SASE."
-                    + (ignorados > 0 ? $" {ignorados} ignorado(s) por não serem mais órfãos." : "");
-                ToastType = "success";
+                partes.Add($"Sincronização concluída: {removed} usuário(s) removido(s) do SASE."
+                    + (ignorados > 0 ? $" {ignorados} ignorado(s) por não serem mais órfãos." : ""));
+                return false;
             }
-            else
-            {
-                ToastMessage = $"{removed} removido(s), {errors} falha(s):\n" + string.Join("\n", failures.Take(10).Select(f => "• " + f));
-                ToastType = "error";
-            }
+
+            partes.Add($"{removed} removido(s), {errors} falha(s):\n" + string.Join("\n", failures.Take(10).Select(f => "• " + f)));
+            return true;
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Erro na sincronização manual iniciada por {Quem}.", quem);
-            ToastMessage = ex is InvalidOperationException
+            partes.Add(ex is InvalidOperationException
                 ? ex.Message
-                : "Erro ao executar a sincronização. Veja os logs para detalhes.";
-            ToastType = "error";
+                : "Erro ao executar a sincronização. Veja os logs para detalhes.");
+            return true;
         }
-
-        return RedirectToPage();
     }
 
     public async Task OnGet()
@@ -222,6 +341,7 @@ public class IndexModel : PageModel
 
     private async Task LoadUsers()
     {
+        AvisoSegredoEntra = MontarAvisoSegredo(_grupoOptions, BrasiliaTime.Today(DateTime.UtcNow));
         AllGroups = await _groupCache.GetAsync();
 
         Users = (await _store.GetAll())
