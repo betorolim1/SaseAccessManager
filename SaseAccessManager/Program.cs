@@ -154,6 +154,16 @@ builder.Services.Configure<GzipCompressionProviderOptions>(o => o.Level = Compre
 
 var app = builder.Build();
 
+// Configuração do grupo do Entra que vale de fato (appsettings ou variáveis de ambiente), visível no modal Logs
+{
+    var grupo = app.Services.GetRequiredService<IOptions<EntraGroupOptions>>().Value;
+    app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("EntraGroup").LogInformation(
+        "Grupo Entra: Enabled = {Enabled}, DryRun = {DryRun}, segredo configurado = {Segredo}, segredo vence em {Vence}.",
+        grupo.Enabled, grupo.DryRun,
+        EntraGroupOptions.IsUnset(grupo.ClientSecret) ? "não" : "sim",
+        grupo.SecretExpiresOn?.ToString("dd/MM/yyyy") ?? "(não informado)");
+}
+
 app.UseForwardedHeaders();
 
 app.UseResponseCompression();

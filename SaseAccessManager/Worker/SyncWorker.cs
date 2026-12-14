@@ -56,7 +56,10 @@ namespace SaseAccessManager.Worker
             var reconciler = scope.ServiceProvider.GetRequiredService<EntraGroupReconciler>();
 
             if (!reconciler.Enabled)
+            {
+                _logger.LogInformation("Grupo Entra desligado (EntraGroup:Enabled = false): reconciliação não executada.");
                 return;
+            }
 
             var store = scope.ServiceProvider.GetRequiredService<PostgresUserStore>();
             var plan = await reconciler.CalcularAsync(await store.GetAll(), ct);
