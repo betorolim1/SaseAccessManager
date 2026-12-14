@@ -20,6 +20,9 @@ using System.Security.Cryptography;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Padrões sem segredo que vêm com o deploy; o appsettings.json do servidor e as variáveis de ambiente vencem
+SaseAccessManager.Helper.AppSettingsDefaults.Add(builder.Configuration);
+
 builder.Logging.ClearProviders();
 
 var logStore = new InMemoryLogStore(300);
