@@ -25,7 +25,7 @@ SaseAccessManager.Helper.AppSettingsDefaults.Add(builder.Configuration);
 
 builder.Logging.ClearProviders();
 
-var logStore = new InMemoryLogStore(300);
+var logStore = new InMemoryLogStore(500);
 builder.Services.AddSingleton(logStore);
 builder.Logging.AddProvider(new InMemoryLoggerProvider(logStore));
 
