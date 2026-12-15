@@ -1,0 +1,49 @@
+/* Botão "×" dos campos de busca (wwwroot/js/clearable.js) */
+.clearable {
+    position: relative;
+    display: block;
+    flex: 1 1 auto;
+    width: 100%;
+}
+
+    .clearable > input {
+        padding-right: 32px;
+    }
+
+.clear-btn {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 20px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--muted);
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background .15s, color .15s;
+}
+
+    .clear-btn:hover,
+    .clear-btn:focus-visible {
+        background: var(--border2);
+        color: var(--text);
+        outline: none;
+    }
+
+/* O wrapper é posicionado e passaria por cima da lupa da pesquisa */
+.search-input-wrap .search-icon {
+    z-index: 1;
+}
+
+/* Sem texto, sem botão */
+.clearable > input:placeholder-shown ~ .clear-btn {
+    display: none;
+}

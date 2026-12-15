@@ -2,6 +2,7 @@
 @model SaseAccessManager.Pages.Users.IndexModel
 
 <link rel="stylesheet" href="~/css/users/index.css" asp-append-version="true">
+<link rel="stylesheet" href="~/css/clearable.css" asp-append-version="true">
 
 @if (TempData["ToastMessage"] != null)
 {
@@ -146,7 +147,7 @@
             </div>
             <div class="search-input-wrap">
                 <span class="search-icon">⌕</span>
-                <input id="searchInput"
+                <input id="searchInput" data-clearable
                        class="search-input"
                        type="text"
                        placeholder="Pesquisar…" />
@@ -340,7 +341,7 @@
                         Grupos de acesso
                         <span id="reactivateGroupsCount" class="rg-count"></span>
                     </div>
-                    <input type="text" id="reactivateGroupFilter" class="form-input" placeholder="Filtrar grupos…" autocomplete="off" />
+                    <input type="text" id="reactivateGroupFilter" data-clearable class="form-input" placeholder="Filtrar grupos…" autocomplete="off" />
                     <div id="reactivateGroupsList" class="rg-list">
                         <label class="rg-item is-locked">
                             <input type="checkbox" checked disabled />
@@ -493,7 +494,7 @@
             </div>
             <div class="modal-body">
                 <div id="logsFilter" class="logs-filter">
-                    <input id="logsSearch" class="search-input width-full" type="text" placeholder="Filtrar logs..." />
+                    <input id="logsSearch" data-clearable class="search-input width-full" type="text" placeholder="Filtrar logs..." />
                 </div>
                 <div id="logsContainer" class="logs-container">
                     <div class="loading-text">Carregando...</div>
@@ -515,6 +516,7 @@
     <div class="loading-text">Processando...</div>
 </div>
 
+<script src="~/js/clearable.js" asp-append-version="true" nonce="@HttpContext.Items["CSP-Nonce"]"></script>
 <script nonce="@HttpContext.Items["CSP-Nonce"]">
 
     // ── Chamado modal ────────────────────────────────────────────────

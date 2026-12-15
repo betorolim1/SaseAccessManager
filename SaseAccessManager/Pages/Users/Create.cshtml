@@ -2,6 +2,7 @@
 @model SaseAccessManager.Pages.Users.CreateModel
 
 <link rel="stylesheet" href="~/css/users/create.css" asp-append-version="true">
+<link rel="stylesheet" href="~/css/clearable.css" asp-append-version="true">
 
 @if (TempData["ToastMessage"] != null)
 {
@@ -197,7 +198,7 @@
                 <div class="section-label">Grupos de acesso</div>
                 <div class="groups-toolbar">
                     <input type="text"
-                           id="groupFilter"
+                           id="groupFilter" data-clearable
                            class="form-input group-filter"
                            placeholder="Filtrar grupos…"
                            autocomplete="off" />
@@ -330,6 +331,7 @@
     <div class="loading-text">Processando...</div>
 </div>
 
+<script src="~/js/clearable.js" asp-append-version="true" nonce="@HttpContext.Items["CSP-Nonce"]"></script>
 <script nonce="@HttpContext.Items["CSP-Nonce"]">
 
     // ── Utilitários (declarar ANTES de usar) ──────────────────────────
