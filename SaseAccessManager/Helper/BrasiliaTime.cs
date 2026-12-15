@@ -16,5 +16,10 @@ namespace SaseAccessManager.Helper
             Today(expiracaoUtc).DayNumber - Today(nowUtc).DayNumber;
 
         public static string Format(DateTime utc) => ToBrasilia(utc).ToString("dd/MM/yyyy");
+
+        /// <summary>Intervalo UTC [00:00 de <paramref name="inicio"/>, 00:00 do dia seguinte a <paramref name="fim"/>) em Brasília.</summary>
+        public static (DateTime InicioUtc, DateTime FimUtc) PeriodoEmUtc(DateOnly inicio, DateOnly fim) =>
+            (TimeZoneInfo.ConvertTimeToUtc(inicio.ToDateTime(TimeOnly.MinValue), Zone),
+             TimeZoneInfo.ConvertTimeToUtc(fim.AddDays(1).ToDateTime(TimeOnly.MinValue), Zone));
     }
 }

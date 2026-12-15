@@ -36,6 +36,9 @@ namespace SaseAccessManager.Services
 
         Task<Dictionary<Guid, CycleSummary>> GetLatestCyclesAsync(CancellationToken ct);
 
+        /// <summary>Ciclos renovados pela chefia com DH_RENOVACAO em [inicioUtc, fimUtc).</summary>
+        Task<List<AvisoExpiracao>> GetRenovacoesAsync(DateTime inicioUtc, DateTime fimUtc, CancellationToken ct);
+
         /// <summary>Trava de execução entre instâncias. Null = outra instância já está rodando.</summary>
         Task<IAsyncDisposable?> TryAcquireRunLockAsync(CancellationToken ct);
     }

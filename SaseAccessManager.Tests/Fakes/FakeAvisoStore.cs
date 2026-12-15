@@ -109,6 +109,9 @@ public class FakeAvisoStore : IAvisoStore
     public Task<Dictionary<Guid, CycleSummary>> GetLatestCyclesAsync(CancellationToken ct) =>
         throw new NotSupportedException();
 
+    public Task<List<AvisoExpiracao>> GetRenovacoesAsync(DateTime inicioUtc, DateTime fimUtc, CancellationToken ct) =>
+        Task.FromResult(Avisos.Where(a => a.DH_RENOVACAO >= inicioUtc && a.DH_RENOVACAO < fimUtc).Select(Copy).ToList());
+
     public Task<IAsyncDisposable?> TryAcquireRunLockAsync(CancellationToken ct) =>
         Task.FromResult<IAsyncDisposable?>(LockOcupado ? null : new NoopDisposable());
 

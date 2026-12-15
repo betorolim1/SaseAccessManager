@@ -11,6 +11,7 @@ using SaseAccessManager.Notifications.Email;
 using SaseAccessManager.Cache;
 using SaseAccessManager.Data;
 using SaseAccessManager.Logging;
+using SaseAccessManager.Monitoring;
 using SaseAccessManager.Options;
 using SaseAccessManager.Services;
 using SaseAccessManager.Worker;
@@ -98,6 +99,11 @@ builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<RenewalService>();
 builder.Services.AddHostedService<NotificationWorker>();
 
+// Resumo diário da movimentação no canal do Teams (Workflow webhook)
+builder.Services.Configure<MonitoramentoOptions>(builder.Configuration.GetSection(MonitoramentoOptions.Section));
+builder.Services.AddHttpClient<TeamsWebhookSender>();
+builder.Services.AddHostedService<MonitoramentoWorker>();
+
 #if !DEBUG
 builder.Services.AddAuthentication(OpenIdConnectDefaults.AuthenticationScheme)
     .AddMicrosoftIdentityWebApp(builder.Configuration.GetSection("AzureAd"));
@@ -165,6 +171,12 @@ var app = builder.Build();
         grupo.Enabled, grupo.DryRun,
         EntraGroupOptions.IsUnset(grupo.ClientSecret) ? "não" : "sim",
         grupo.SecretExpiresOn?.ToString("dd/MM/yyyy") ?? "(não informado)");
+
+    var monitoramento = app.Services.GetRequiredService<IOptions<MonitoramentoOptions>>().Value;
+    app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("SaseAccessManager.Monitoramento").LogInformation(
+        "Monitoramento: Habilitado = {Habilitado}, hora = {Hora}, webhook configurado = {Webhook}.",
+        monitoramento.Habilitado, monitoramento.HoraExecucao,
+        MonitoramentoOptions.IsUnset(monitoramento.WebhookUrl) ? "não" : "sim");
 }
 
 app.UseForwardedHeaders();

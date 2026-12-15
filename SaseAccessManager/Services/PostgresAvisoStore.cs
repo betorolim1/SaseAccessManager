@@ -134,6 +134,11 @@ namespace SaseAccessManager.Services
             return RenewOutcome.Renewed;
         }
 
+        public Task<List<AvisoExpiracao>> GetRenovacoesAsync(DateTime inicioUtc, DateTime fimUtc, CancellationToken ct) =>
+            _db.S_AVISO_EXPIRACAO.AsNoTracking()
+                .Where(a => a.DH_RENOVACAO >= inicioUtc && a.DH_RENOVACAO < fimUtc)
+                .ToListAsync(ct);
+
         public async Task<Dictionary<Guid, CycleSummary>> GetLatestCyclesAsync(CancellationToken ct)
         {
             var avisos = await _db.S_AVISO_EXPIRACAO.AsNoTracking().ToListAsync(ct);
