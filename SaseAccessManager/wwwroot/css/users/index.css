@@ -1624,6 +1624,11 @@ tbody tr.row-active.row-expiring td:first-child {
     overscroll-behavior: contain;
 }
 
+/* Filtro de grupos da reativação: sem isto o display:flex abaixo vence o .d-none */
+.rg-item.d-none {
+    display: none;
+}
+
 .rg-item {
     display: flex;
     align-items: center;
