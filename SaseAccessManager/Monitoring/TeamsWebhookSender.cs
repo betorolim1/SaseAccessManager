@@ -47,7 +47,7 @@ namespace SaseAccessManager.Monitoring
                 }
                 catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
                 {
-                    ultimoErro = ex.Message;
+                    ultimoErro = DescreverErro(ex);
                 }
 
                 if (tentativa < MaxTentativas)
@@ -56,6 +56,17 @@ namespace SaseAccessManager.Monitoring
 
             _logger.LogError("Falha ao enviar o resumo ao Teams após {Tentativas} tentativas. Último erro: {Erro}", MaxTentativas, ultimoErro);
             return false;
+        }
+
+        /// <summary>
+        /// Mensagem do erro mais a causa raiz. Em falhas de rede/TLS a mensagem de fora é genérica ("SSL connection
+        /// could not be established") e o motivo real ("Connection reset by peer" = bloqueio de firewall,
+        /// "remote certificate is invalid" = proxy inspecionando HTTPS) fica na exceção mais interna.
+        /// </summary>
+        public static string DescreverErro(Exception ex)
+        {
+            var raiz = ex.GetBaseException();
+            return ReferenceEquals(raiz, ex) ? ex.Message : $"{ex.Message} → {raiz.Message}";
         }
     }
 }

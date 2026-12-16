@@ -84,4 +84,21 @@ public class TeamsWebhookSenderTests
         Assert.False(await sender.EnviarAsync("{}", CancellationToken.None));
         Assert.Equal(0, handler.Chamadas);
     }
+
+    [Fact]
+    public void DescreverErro_ComExcecaoInterna_MostraAsDuas()
+    {
+        var ex = new HttpRequestException("The SSL connection could not be established, see inner exception.",
+            new IOException("Unable to read data from the transport connection.",
+                new System.Net.Sockets.SocketException(104, "Connection reset by peer")));
+
+        Assert.Equal("The SSL connection could not be established, see inner exception. → Connection reset by peer",
+            TeamsWebhookSender.DescreverErro(ex));
+    }
+
+    [Fact]
+    public void DescreverErro_SemExcecaoInterna_SoAMensagem()
+    {
+        Assert.Equal("Timeout", TeamsWebhookSender.DescreverErro(new TaskCanceledException("Timeout")));
+    }
 }
