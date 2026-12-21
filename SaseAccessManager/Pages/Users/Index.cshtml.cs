@@ -42,6 +42,9 @@ public class IndexModel : PageModel
     public Dictionary<Guid, CycleSummary> Ciclos { get; private set; } = new();
 
 
+    /// <summary>Dias sem uso a partir dos quais o usuário entra no filtro "Sem uso" (UltimoUso:DiasInatividade).</summary>
+    public int DiasInatividade { get; }
+
     /// <summary>Aviso do vencimento do segredo do SAM-Graph (null = nada a avisar).</summary>
     public string? AvisoSegredoEntra { get; private set; }
 
@@ -51,8 +54,10 @@ public class IndexModel : PageModel
     public IndexModel(
         PostgresUserStore store, UserService service, ISaseGroupCache groupCache,
         SaseSyncService sync, IAvisoStore avisos, ILogger<IndexModel> logger,
-        EntraGroupReconciler grupo, IOptionsSnapshot<EntraGroupOptions> grupoOptions)
+        EntraGroupReconciler grupo, IOptionsSnapshot<EntraGroupOptions> grupoOptions,
+        IOptionsSnapshot<UltimoUsoOptions> ultimoUsoOptions)
     {
+        DiasInatividade = ultimoUsoOptions.Value.DiasInatividade;
         _store = store;
         _service = service;
         _groupCache = groupCache;

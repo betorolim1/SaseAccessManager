@@ -1413,6 +1413,49 @@ tbody tr.row-active.row-expiring td:first-child {
     color: var(--amber);
 }
 
+/* ── ÚLTIMO USO DO SASE ── */
+.cell-uso {
+    font-size: 12.5px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+    .cell-uso .uso-data {
+        color: var(--text);
+    }
+
+    .cell-uso .uso-dias {
+        display: block;
+        font-size: 11px;
+        color: var(--muted);
+    }
+
+    .cell-uso.uso-inativo .uso-data,
+    .cell-uso.uso-inativo .uso-none,
+    .cell-uso.uso-inativo .uso-dias {
+        color: #a48bff;
+        font-weight: 600;
+    }
+
+.uso-none {
+    color: var(--muted);
+    font-style: italic;
+}
+
+tbody tr.row-active.row-inactive td:first-child {
+    box-shadow: inset 3px 0 0 var(--accent2);
+}
+
+.status-chip.chip-inactive::before {
+    background: var(--accent2);
+    box-shadow: 0 0 6px var(--accent2);
+}
+
+.status-chip.chip-inactive strong {
+    color: #a48bff;
+}
+
 /* ── Reativação: edição de nome ── */
 .reactivate-name-label {
     display: flex;

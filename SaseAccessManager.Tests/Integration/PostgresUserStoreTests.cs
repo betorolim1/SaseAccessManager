@@ -36,4 +36,40 @@ public class PostgresUserStoreTests : IAsyncLifetime
         Assert.Equal("Admin", after.DS_PERFIL_SASE);
         Assert.Equal(UserStatus.Active, after.ST_USUARIO);
     }
+
+    [PostgresFact]
+    public async Task RegistrarLoginAgent_SoGravaSeMaisRecente()
+    {
+        var u = await Pg.CreateUserAsync(DateTime.UtcNow.AddDays(10));
+        await using var db = Pg.NewContext();
+        var store = new PostgresUserStore(db);
+        var d1 = new DateTime(2026, 12, 10, 12, 0, 0, DateTimeKind.Utc);
+
+        Assert.True(await store.RegistrarLoginAgent(u.ID_USUARIO_SASE, d1));
+        Assert.False(await store.RegistrarLoginAgent(u.ID_USUARIO_SASE, d1.AddDays(-1)));   // mais antiga: ignora
+        Assert.False(await store.RegistrarLoginAgent(u.ID_USUARIO_SASE, d1));               // igual: ignora
+        Assert.True(await store.RegistrarLoginAgent(u.ID_USUARIO_SASE, d1.AddHours(1)));
+
+        var after = await Pg.GetUserAsync(u.ID_USUARIO_SASE);
+        Assert.Equal(d1.AddHours(1), after.DH_ULTIMO_LOGIN_AGENT);
+        Assert.Null(after.DH_ULTIMO_LOGIN_ENTRA);
+    }
+
+    [PostgresFact]
+    public async Task RegistrarLoginEntra_SoGravaSeMaisRecente()
+    {
+        var u = await Pg.CreateUserAsync(DateTime.UtcNow.AddDays(10));
+        await using var db = Pg.NewContext();
+        var store = new PostgresUserStore(db);
+        var d1 = new DateTime(2026, 12, 10, 12, 0, 0, DateTimeKind.Utc);
+
+        Assert.True(await store.RegistrarLoginEntra(u.ID_USUARIO_SASE, d1));
+        Assert.False(await store.RegistrarLoginEntra(u.ID_USUARIO_SASE, d1.AddDays(-1)));
+        Assert.False(await store.RegistrarLoginEntra(u.ID_USUARIO_SASE, d1));
+        Assert.True(await store.RegistrarLoginEntra(u.ID_USUARIO_SASE, d1.AddHours(1)));
+
+        var after = await Pg.GetUserAsync(u.ID_USUARIO_SASE);
+        Assert.Equal(d1.AddHours(1), after.DH_ULTIMO_LOGIN_ENTRA);
+        Assert.Null(after.DH_ULTIMO_LOGIN_AGENT);
+    }
 }

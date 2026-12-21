@@ -60,6 +60,12 @@ namespace SaseAccessManager.Models
         /// <summary>Perfil do usuário no SASE (ex: "Admin", "User"). Atualizado pelo SyncWorker.</summary>
         public string? DS_PERFIL_SASE { get; set; }
 
+        /// <summary>Último login bem-sucedido pelo agent do SASE (lastVPNSuccessLoginAt), UTC. Atualizado pelo SyncWorker.</summary>
+        public DateTime? DH_ULTIMO_LOGIN_AGENT { get; set; }
+
+        /// <summary>Último login bem-sucedido no app SASE pela Microsoft (logs de entrada do Entra), UTC. Atualizado pelo UltimoUsoWorker.</summary>
+        public DateTime? DH_ULTIMO_LOGIN_ENTRA { get; set; }
+
         /// <summary>Admins não podem ser excluídos pela API do SASE — o sistema não tenta removê-los.</summary>
         [NotMapped]
         public bool IsAdmin => SaseRoles.IsAdmin(DS_PERFIL_SASE);

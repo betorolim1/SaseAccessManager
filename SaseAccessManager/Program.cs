@@ -104,6 +104,11 @@ builder.Services.Configure<MonitoramentoOptions>(builder.Configuration.GetSectio
 builder.Services.AddHttpClient<TeamsWebhookSender>();
 builder.Services.AddHostedService<MonitoramentoWorker>();
 
+// Último uso do SASE (agent pelo SyncWorker; Microsoft pelos logs de entrada do app SASE)
+builder.Services.Configure<UltimoUsoOptions>(builder.Configuration.GetSection(UltimoUsoOptions.Section));
+builder.Services.AddHttpClient<EntraSignInCollector>();
+builder.Services.AddHostedService<UltimoUsoWorker>();
+
 #if !DEBUG
 builder.Services.AddAuthentication(OpenIdConnectDefaults.AuthenticationScheme)
     .AddMicrosoftIdentityWebApp(builder.Configuration.GetSection("AzureAd"));
@@ -177,6 +182,13 @@ var app = builder.Build();
         "Monitoramento: Habilitado = {Habilitado}, hora = {Hora}, webhook configurado = {Webhook}.",
         monitoramento.Habilitado, monitoramento.HoraExecucao,
         MonitoramentoOptions.IsUnset(monitoramento.WebhookUrl) ? "não" : "sim");
+
+    var ultimoUso = app.Services.GetRequiredService<IOptions<UltimoUsoOptions>>().Value;
+    app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("SaseAccessManager.UltimoUso").LogInformation(
+        "Último uso: coleta Entra = {Coleta}, app SASE configurado = {App}, dias de inatividade = {Dias}.",
+        ultimoUso.Habilitado ? "sim" : "não",
+        UltimoUsoOptions.IsUnset(ultimoUso.SaseAppId) ? "não" : "sim",
+        ultimoUso.DiasInatividade);
 }
 
 app.UseForwardedHeaders();

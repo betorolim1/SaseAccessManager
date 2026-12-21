@@ -85,6 +85,8 @@ public class AppSettingsDefaultsTests : IDisposable
 
         Assert.Equal("true", config["EntraGroup:Enabled"], ignoreCase: true);
         Assert.Equal("8", config["Notificacao:HoraExecucao"]);
+        Assert.Equal("45", config["UltimoUso:DiasInatividade"]);
+        Assert.Equal("f9ad4fab-8957-479e-8a2a-682e5b445821", config["UltimoUso:SaseAppId"]);
         Assert.Equal("ENV", config["EntraGroup:ClientSecret"]);
     }
 }

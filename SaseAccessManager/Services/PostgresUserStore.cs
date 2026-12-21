@@ -52,6 +52,29 @@ namespace SaseAccessManager.Services
                     .SetProperty(u => u.DH_TENTATIVA_REMOCAO, user.DH_TENTATIVA_REMOCAO));
         }
 
+        /// <summary>
+        /// Grava o último login pelo agent só se for mais recente que o gravado (a condição fica no SQL para não
+        /// sobrescrever um valor mais novo gravado em paralelo). Retorna true quando gravou.
+        /// </summary>
+        public async Task<bool> RegistrarLoginAgent(Guid id, DateTime dataUtc)
+        {
+            var linhas = await _db.S_USUARIO_SASE
+                .Where(u => u.ID_USUARIO_SASE == id &&
+                            (u.DH_ULTIMO_LOGIN_AGENT == null || u.DH_ULTIMO_LOGIN_AGENT < dataUtc))
+                .ExecuteUpdateAsync(s => s.SetProperty(u => u.DH_ULTIMO_LOGIN_AGENT, dataUtc));
+            return linhas > 0;
+        }
+
+        /// <summary>Igual a <see cref="RegistrarLoginAgent"/>, para o último login pela Microsoft (Entra).</summary>
+        public async Task<bool> RegistrarLoginEntra(Guid id, DateTime dataUtc)
+        {
+            var linhas = await _db.S_USUARIO_SASE
+                .Where(u => u.ID_USUARIO_SASE == id &&
+                            (u.DH_ULTIMO_LOGIN_ENTRA == null || u.DH_ULTIMO_LOGIN_ENTRA < dataUtc))
+                .ExecuteUpdateAsync(s => s.SetProperty(u => u.DH_ULTIMO_LOGIN_ENTRA, dataUtc));
+            return linhas > 0;
+        }
+
         public async Task<TemporarySaseUser?> GetById(Guid id)
         {
             return await _db.S_USUARIO_SASE.FindAsync(id);

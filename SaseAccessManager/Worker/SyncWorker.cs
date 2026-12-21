@@ -95,6 +95,9 @@ namespace SaseAccessManager.Worker
             // 2.1 Atualizar perfil (Admin/User) dos usuários locais a partir do SASE
             await SyncRoles(store, localUsers, saseUsers, dryRun);
 
+            // 2.2 Último login pelo agent. Grava mesmo em DRY-RUN: é só informação, não remove nem altera acesso.
+            await SyncUltimoLoginAgent(store, localUsers, saseUsers);
+
             // 3. Identificar órfãos (mesma regra do botão de sincronização manual)
             var report = SaseSyncService.FindOrphans(saseUsers, localUsers);
             var admins = report.Admins;
@@ -169,6 +172,29 @@ namespace SaseAccessManager.Worker
                 _logger.LogInformation(
                     "Sincronização concluída. Removidos: {Removed}, Erros: {Errors}",
                     removed, errors);
+            }
+        }
+
+        /// <summary>Grava o lastVPNSuccessLoginAt da API do SASE. Falha aqui não impede o resto do sync.</summary>
+        private async Task SyncUltimoLoginAgent(
+            PostgresUserStore store,
+            List<TemporarySaseUser> localUsers,
+            List<SaseUserDto> saseUsers)
+        {
+            try
+            {
+                var atualizados = 0;
+                foreach (var (id, data) in UltimoUsoAgent.Calcular(localUsers, saseUsers))
+                {
+                    if (await store.RegistrarLoginAgent(id, data))
+                        atualizados++;
+                }
+
+                _logger.LogInformation("Último login no agent atualizado para {Count} usuário(s).", atualizados);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Erro ao gravar o último login no agent: {Erro}", ex.GetBaseException().Message);
             }
         }
 

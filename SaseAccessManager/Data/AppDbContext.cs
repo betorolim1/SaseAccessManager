@@ -36,6 +36,8 @@ namespace SaseAccessManager.Data
                 entity.Property(e => e.DS_PERFIL_SASE).HasColumnName("ds_perfil_sase").HasMaxLength(50);
                 entity.Property(e => e.DS_EMAIL_CHEFIA_1).HasColumnName("ds_email_chefia_1").HasMaxLength(254);
                 entity.Property(e => e.DS_EMAIL_CHEFIA_2).HasColumnName("ds_email_chefia_2").HasMaxLength(254);
+                entity.Property(e => e.DH_ULTIMO_LOGIN_AGENT).HasColumnName("dh_ultimo_login_agent");
+                entity.Property(e => e.DH_ULTIMO_LOGIN_ENTRA).HasColumnName("dh_ultimo_login_entra");
 
                 entity.Ignore(e => e.IsAdmin);
             });

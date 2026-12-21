@@ -27,6 +27,11 @@
         return remaining.TotalSeconds > 0 && Math.Ceiling(remaining.TotalDays) <= DiasAvisoExpiracao;
     }
 
+    bool IsInactive(TemporarySaseUser u) =>
+        SaseAccessManager.Helper.UltimoUso.Inativo(u, Model.DiasInatividade, DateTime.UtcNow);
+
+    static string UsoData(DateTime? utc) => utc?.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? "—";
+
     string RowClass(UserStatus s) => s switch
     {
         UserStatus.Active => "row-active",
@@ -57,6 +62,7 @@
     var errorCount = Model.Users.Count(u => u.ST_USUARIO == UserStatus.Error);
     var removedCount = Model.Users.Count(u => u.ST_USUARIO == UserStatus.Removed);
     var expiringCount = Model.Users.Count(IsExpiring);
+    var inactiveCount = Model.Users.Count(IsInactive);
 }
 
 <!-- TOP BAR -->
@@ -142,6 +148,7 @@
                     <button type="button" class="status-chip chip-active" data-filter="row-active">Ativos <strong>@activeCount</strong></button>
                     <button type="button" class="status-chip chip-error" data-filter="row-error">Com erro <strong>@errorCount</strong></button>
                     <button type="button" class="status-chip chip-expiring" data-filter="row-expiring" title="Ativos com @DiasAvisoExpiracao dias ou menos para expirar">A expirar <strong>@expiringCount</strong></button>
+                    <button type="button" class="status-chip chip-inactive" data-filter="row-inactive" title="Ativos sem usar o SASE há mais de @Model.DiasInatividade dias (último uso, ou criação se nunca usou)">Sem uso +@(Model.DiasInatividade)d <strong>@inactiveCount</strong></button>
                     <button type="button" class="status-chip chip-removed" data-filter="row-removed">Removidos <strong>@removedCount</strong></button>
                 </div>
             </div>
@@ -167,6 +174,9 @@
                         <th class="th-sortable" data-sort="expira" id="thExpira">
                             Expira em <span class="sort-arrow">↓</span>
                         </th>
+                        <th class="th-sortable" data-sort="uso" id="thUso" title="Último login no SASE pelo agent ou pela Microsoft (o mais recente)">
+                            Último uso <span class="sort-arrow">↓</span>
+                        </th>
                         <th>Chamado</th>
                         <th>Status</th>
                         <th>Ações</th>
@@ -176,7 +186,7 @@
                     @if (!Model.Users.Any())
                     {
                         <tr>
-                            <td colspan="7">
+                            <td colspan="9">
                                 <div class="empty-state">
                                     <div class="empty-icon">👤</div>
                                     <div class="empty-text">Nenhum usuário encontrado.</div>
@@ -186,7 +196,8 @@
                     }
                     @foreach (var u in Model.Users)
                     {
-                        <tr class="@RowClass(u.ST_USUARIO) @(IsExpiring(u) ? "row-expiring" : "")">
+                        var inativo = IsInactive(u);
+                        <tr class="@RowClass(u.ST_USUARIO) @(IsExpiring(u) ? "row-expiring" : "") @(inativo ? "row-inactive" : "")">
                             <td class="cell-email">@u.DS_EMAIL</td>
                             <td class="cell-name">@u.NM_USUARIO @u.NM_SOBRENOME</td>
                             <td>
@@ -231,6 +242,28 @@
                                     {
                                         <span class="cycle-badge cycle-@selo.Kind" data-cycle="@selo.Json" aria-label="@selo.Label">@(selo.Kind == "renovado" ? "↻" : "✉")</span>
                                     }
+                                }
+                            </td>
+                            @{
+                                var (usoData, _) = SaseAccessManager.Helper.UltimoUso.Ultimo(u);
+                                var usoRef = SaseAccessManager.Helper.UltimoUso.Referencia(u);
+                            }
+                            <td class="cell-uso @(inativo ? "uso-inativo" : "")"
+                                data-uso="@((long)(usoRef - DateTime.UnixEpoch).TotalSeconds)"
+                                title="Agent: @UsoData(u.DH_ULTIMO_LOGIN_AGENT) · Microsoft: @UsoData(u.DH_ULTIMO_LOGIN_ENTRA)">
+                                @if (u.ST_USUARIO == UserStatus.Removed)
+                                {
+                                    <span class="expire-na">—</span>
+                                }
+                                else if (usoData is { } dataUso)
+                                {
+                                    var dias = (int)Math.Floor((DateTime.UtcNow - dataUso).TotalDays);
+                                    <span class="uso-data">@(inativo ? "⚠ " : "")@dataUso.ToLocalTime().ToString("dd/MM/yyyy")</span>
+                                    <small class="uso-dias">@(dias <= 0 ? "hoje" : dias == 1 ? "há 1 dia" : $"há {dias} dias")</small>
+                                }
+                                else
+                                {
+                                    <span class="uso-none">@(inativo ? "⚠ " : "")sem registro</span>
                                 }
                             </td>
                             <td class="cell-chamado">
@@ -1257,6 +1290,9 @@
             if (field === 'criado') {
                 valA = parseInt(a.querySelector('.cell-date')?.dataset.timestamp || '0');
                 valB = parseInt(b.querySelector('.cell-date')?.dataset.timestamp || '0');
+            } else if (field === 'uso') {
+                valA = parseInt(a.querySelector('[data-uso]')?.dataset.uso || '0');
+                valB = parseInt(b.querySelector('[data-uso]')?.dataset.uso || '0');
             } else {
                 valA = parseInt(a.querySelector('[data-expire]')?.dataset.expire || '0');
                 valB = parseInt(b.querySelector('[data-expire]')?.dataset.expire || '0');
