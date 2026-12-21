@@ -1,4 +1,5 @@
 ﻿using SaseAccessManager.DTOs;
+using SaseAccessManager.Helper;
 using SaseAccessManager.Models;
 using SaseAccessManager.Results;
 
@@ -201,9 +202,14 @@ namespace SaseAccessManager.Services
 
             if (result.AlreadyExists)
             {
-                var saseUser = await _sase.GetUserByEmailAsync(email);
-                if (saseUser == null)
-                    return OperationResult<TemporarySaseUser>.Fail("Usuário já existe no SASE mas não foi possível localizá-lo.");
+                var lookup = await _sase.LookupUserByEmailAsync(email);
+                if (lookup.Status != SaseLookupStatus.Active)
+                {
+                    _logger.LogWarning("Criação de {Email} bloqueada: SASE diz que já existe, busca retornou {Status}",
+                        email, lookup.Status);
+                    return OperationResult<TemporarySaseUser>.Fail(SaseConflito.Mensagem(lookup, email));
+                }
+                var saseUser = lookup.User!;
 
                 // Busca grupos diretamente da API (sem cache) para garantir dados atualizados
                 var allGroups = await _sase.GetGroupsAsync(CancellationToken.None);
@@ -477,6 +483,14 @@ namespace SaseAccessManager.Services
 
             if (result.AlreadyExists)
             {
+                var lookup = await _sase.LookupUserByEmailAsync(user.DS_EMAIL);
+                if (lookup.Status != SaseLookupStatus.Active)
+                {
+                    _logger.LogWarning("Reativação de {Email} bloqueada: SASE diz que já existe, busca retornou {Status}",
+                        user.DS_EMAIL, lookup.Status);
+                    return OperationResult<TemporarySaseUser>.Fail(SaseConflito.Mensagem(lookup, user.DS_EMAIL));
+                }
+
                 return OperationResult<TemporarySaseUser>.Fail(
                     "O usuário já existe no SASE. Para reativá-lo no sistema, acesse 'Novo usuário', informe o e-mail dele e confirme a importação quando solicitado.");
             }

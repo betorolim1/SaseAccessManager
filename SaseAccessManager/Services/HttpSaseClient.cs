@@ -10,11 +10,13 @@ public class HttpSaseClient : ISaseClient
 {
     private readonly HttpClient _http;
     private readonly ISaseAuthProvider _auth;
+    private readonly ILogger<HttpSaseClient> _logger;
 
-    public HttpSaseClient(HttpClient http, ISaseAuthProvider auth)
+    public HttpSaseClient(HttpClient http, ISaseAuthProvider auth, ILogger<HttpSaseClient> logger)
     {
         _http = http;
         _auth = auth;
+        _logger = logger;
     }
 
     public async Task<(bool Success, bool AlreadyExists, string? UserId, string? Error)> CreateUser(SaseCreateUserRequest request)
@@ -51,7 +53,11 @@ public class HttpSaseClient : ISaseClient
             var content = await response.Content.ReadAsStringAsync();
 
             if (response.StatusCode == HttpStatusCode.Conflict)
+            {
+                _logger.LogWarning("SASE recusou a criação de {Email}: e-mail já existe (409). Resposta: {Corpo}",
+                    request.Email, content);
                 return (false, true, null, "USER_ALREADY_EXISTS");
+            }
 
             if (!response.IsSuccessStatusCode)
                 return (false, false, null, $"HTTP {(int)response.StatusCode}: {content}");
@@ -69,30 +75,92 @@ public class HttpSaseClient : ISaseClient
 
     public async Task<SaseUserDto?> GetUserByEmailAsync(string email, CancellationToken ct = default)
     {
+        var lookup = await LookupUserByEmailAsync(email, ct);
+        return lookup.Status == SaseLookupStatus.Active ? lookup.User : null;
+    }
+
+    public async Task<SaseUserLookup> LookupUserByEmailAsync(string email, CancellationToken ct = default)
+    {
         try
         {
-            var q = Uri.EscapeDataString(System.Text.Json.JsonSerializer.Serialize(new { email }));
-            var request = new HttpRequestMessage(HttpMethod.Get,
-                $"users?page=1&limit=25&q={q}&qType=partial");
+            // O SASE recusa (409) se o e-mail bater com o email OU com o username de outra conta,
+            // inclusive encerrada. Busca primeiro pelo email; se nada bater, varre a lista inteira,
+            // porque a API não filtra por username. Só roda depois de um 409, então o custo é aceitável.
+            var (mesmoEmail, erro) = await BuscarAsync(email, ct);
+            if (erro == null && mesmoEmail.Count == 0)
+                (mesmoEmail, erro) = await VarrerListaAsync(email, ct);
 
-            var response = await SendAsync(request, ct);
+            if (erro != null)
+            {
+                _logger.LogWarning("Busca de {Email} no SASE falhou: {Erro}", email, erro);
+                return new SaseUserLookup(SaseLookupStatus.Failed, null, erro);
+            }
 
-            if (!response.IsSuccessStatusCode)
-                return null;
+            var ativo = mesmoEmail.FirstOrDefault(u => !u.Terminated);
+            if (ativo != null)
+                return new SaseUserLookup(SaseLookupStatus.Active, ativo, null);
 
-            var stream = await response.Content.ReadAsStreamAsync(ct);
-            var result = await System.Text.Json.JsonSerializer.DeserializeAsync<SaseUserSearchResponse>(
-                stream, JsonOptions.Default, ct);
+            var encerrado = mesmoEmail.FirstOrDefault();
+            if (encerrado != null)
+                return new SaseUserLookup(SaseLookupStatus.Terminated, encerrado, null);
 
-            return result?.Data?.FirstOrDefault(u =>
-                u.Email.Equals(email, StringComparison.OrdinalIgnoreCase) &&
-                !u.Terminated);
+            return new SaseUserLookup(SaseLookupStatus.NotFound, null, null);
         }
-        catch
+        catch (Exception ex)
         {
-            return null;
+            _logger.LogWarning(ex, "Busca de {Email} no SASE falhou", email);
+            return new SaseUserLookup(SaseLookupStatus.Failed, null, ex.Message);
         }
     }
+
+    private async Task<(List<SaseUserDto> Encontrados, string? Erro)> BuscarAsync(string email, CancellationToken ct)
+    {
+        var q = Uri.EscapeDataString(JsonSerializer.Serialize(new { email }));
+        var (pagina, erro) = await LerPaginaAsync($"users?page=1&limit=25&q={q}&qType=partial", ct);
+        return (Coincidentes(pagina, email), erro);
+    }
+
+    private async Task<(List<SaseUserDto> Encontrados, string? Erro)> VarrerListaAsync(string email, CancellationToken ct)
+    {
+        const int limit = 100;
+        const int maxPaginas = 100; // trava de segurança contra laço infinito
+        var encontrados = new List<SaseUserDto>();
+
+        for (var page = 1; page <= maxPaginas; page++)
+        {
+            var (pagina, erro) = await LerPaginaAsync($"users?page={page}&limit={limit}", ct);
+            if (erro != null)
+                return (encontrados, erro);
+
+            encontrados.AddRange(Coincidentes(pagina, email));
+
+            if (pagina.Count < limit)
+                break;
+        }
+
+        return (encontrados, null);
+    }
+
+    private async Task<(List<SaseUserDto> Pagina, string? Erro)> LerPaginaAsync(string url, CancellationToken ct)
+    {
+        var response = await SendAsync(new HttpRequestMessage(HttpMethod.Get, url), ct);
+
+        if (!response.IsSuccessStatusCode)
+            return ([], $"HTTP {(int)response.StatusCode}");
+
+        var stream = await response.Content.ReadAsStreamAsync(ct);
+        var result = await JsonSerializer.DeserializeAsync<SaseUserSearchResponse>(
+            stream, JsonOptions.Default, ct);
+
+        return (result?.Data ?? [], null);
+    }
+
+    // O 409 vale tanto para o email quanto para o username de outra conta.
+    private static List<SaseUserDto> Coincidentes(List<SaseUserDto> usuarios, string email) =>
+        usuarios
+            .Where(u => string.Equals(u.Email, email, StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(u.Username, email, StringComparison.OrdinalIgnoreCase))
+            .ToList();
 
     public async Task<(bool Success, string? Error)> DeleteUser(string saseUserId)
     {

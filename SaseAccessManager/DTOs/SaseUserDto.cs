@@ -7,6 +7,9 @@ namespace SaseAccessManager.DTOs
     {
         public string Id { get; set; } = default!;
         public string Email { get; set; } = default!;
+
+        /// <summary>Login no SASE. Pode ser diferente do e-mail (ex.: contas vindas do Azure) e também é único.</summary>
+        public string? Username { get; set; }
         public string FirstName { get; set; } = default!;
         public string LastName { get; set; } = default!;
         public bool Terminated { get; set; }
