@@ -17,6 +17,7 @@ namespace SaseAccessManager.Services
     {
         private readonly PostgresUserStore _store;
         private readonly ISaseClient _sase;
+        private readonly IAuditor _auditor;
         private readonly ILogger<SaseSyncService> _logger;
 
         /// <summary>Usuários que nunca são removidos como órfãos.</summary>
@@ -29,10 +30,11 @@ namespace SaseAccessManager.Services
             "guilherme.bernardes@ntsec.com.br"
         };
 
-        public SaseSyncService(PostgresUserStore store, ISaseClient sase, ILogger<SaseSyncService> logger)
+        public SaseSyncService(PostgresUserStore store, ISaseClient sase, IAuditor auditor, ILogger<SaseSyncService> logger)
         {
             _store = store;
             _sase = sase;
+            _auditor = auditor;
             _logger = logger;
         }
 
@@ -96,6 +98,11 @@ namespace SaseAccessManager.Services
                     failures.Add($"{orphan.Email}: {result.Error}");
                     _logger.LogError("Falha ao remover órfão ({Origem}) {Email}: {Error}", origem, orphan.Email, result.Error);
                 }
+
+                await _auditor.RegistrarAsync(new AuditoriaEvento(
+                    AuditoriaAcao.RemocaoSemCadastro, orphan.Email ?? orphan.Username ?? orphan.Id, null, result.Success,
+                    result.Success ? "Conta existia no SASE sem cadastro ativo no SAM" : $"Erro: {result.Error}",
+                    AuditoriaOrigem.Sincronizacao));
             }
 
             return (removed, failures.Count, failures);

@@ -3,6 +3,7 @@
 
 <link rel="stylesheet" href="~/css/users/index.css" asp-append-version="true">
 <link rel="stylesheet" href="~/css/clearable.css" asp-append-version="true">
+<link rel="stylesheet" href="~/css/users/auditoria.css" asp-append-version="true">
 
 @if (TempData["ToastMessage"] != null)
 {
@@ -117,6 +118,9 @@
             </button>
             <button class="btn btn-ghost" id="logsBtn">
                 📋 &nbsp;Logs
+            </button>
+            <button class="btn btn-ghost" id="auditoriaBtn" title="Quem fez cada operação no SAM">
+                🕘 &nbsp;Auditoria
             </button>
             <a href="/Users/Create" class="btn btn-primary">
                 + &nbsp;Novo usuário
@@ -312,6 +316,11 @@
                             </td>
                             <td>
                                 <div class="actions">
+                                    <button type="button" class="btn btn-edit historico-btn"
+                                            data-email="@u.DS_EMAIL"
+                                            title="Histórico: quem fez cada operação neste usuário">
+                                        Histórico
+                                    </button>
                                     @if (u.ST_USUARIO != UserStatus.Removed)
                                     {
                                         if (!u.IsAdmin)
@@ -538,6 +547,57 @@
             </div>
         </div>
     </div>
+
+    <!-- HISTÓRICO DE UM USUÁRIO -->
+    <div id="historicoModal" class="modal-overlay hidden">
+        <div class="modal-box modal-box--wide">
+            <div class="modal-title">Histórico</div>
+            <div id="historicoEmail" class="audit-subtitulo"></div>
+            <div id="historicoLista" class="audit-lista"></div>
+            <div class="modal-actions">
+                <button type="button" id="closeHistoricoBtn" class="btn btn-ghost">Fechar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- AUDITORIA GERAL -->
+    <div id="auditoriaModal" class="modal-overlay hidden">
+        <div class="modal-box modal-box--wide">
+            <div class="modal-title">Auditoria</div>
+            <div class="audit-filtros">
+                <label>De <input id="auditDe" type="date" class="audit-campo" /></label>
+                <label>Até <input id="auditAte" type="date" class="audit-campo" /></label>
+                <label>
+                    Ação
+                    <select id="auditAcao" class="audit-campo">
+                        <option value="">Todas</option>
+                        @foreach (var (codigo, nome) in SaseAccessManager.Services.AuditoriaAcao.Todas)
+                        {
+                            <option value="@codigo">@nome</option>
+                        }
+                    </select>
+                </label>
+                <label>
+                    Resultado
+                    <select id="auditResultado" class="audit-campo">
+                        <option value="">Todos</option>
+                        <option value="ok">Sucesso</option>
+                        <option value="falha">Falha</option>
+                    </select>
+                </label>
+                <div class="audit-busca">
+                    <input id="auditBusca" data-clearable class="audit-campo" type="text" placeholder="Autor ou e-mail do usuário..." aria-label="Buscar por autor ou e-mail do usuário" />
+                </div>
+            </div>
+            <div id="auditoriaLista" class="audit-lista"></div>
+            <div class="modal-actions audit-rodape">
+                <span id="auditResumo" class="audit-resumo"></span>
+                <button type="button" id="auditAnterior" class="btn btn-ghost">Anterior</button>
+                <button type="button" id="auditProxima" class="btn btn-ghost">Próxima</button>
+                <button type="button" id="closeAuditoriaBtn" class="btn btn-ghost">Fechar</button>
+            </div>
+        </div>
+    </div>
 </div>
 
 <footer class="footer">
@@ -550,6 +610,7 @@
 </div>
 
 <script src="~/js/clearable.js" asp-append-version="true" nonce="@HttpContext.Items["CSP-Nonce"]"></script>
+<script src="~/js/auditoria.js" asp-append-version="true" nonce="@HttpContext.Items["CSP-Nonce"]"></script>
 <script nonce="@HttpContext.Items["CSP-Nonce"]">
 
     // ── Chamado modal ────────────────────────────────────────────────

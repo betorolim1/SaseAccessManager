@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using SaseAccessManager.Models;
 using SaseAccessManager.Notifications;
+using SaseAccessManager.Services;
 using SaseAccessManager.Tests.Fakes;
 
 namespace SaseAccessManager.Tests;
@@ -14,6 +15,7 @@ public class RenewalServiceTests
     private readonly List<TemporarySaseUser> _users = new();
     private readonly FakeAvisoStore _store;
     private readonly FakeEmailSender _email = new();
+    private readonly FakeAuditor _auditor = new();
     private readonly RenewalTokenService _tokens;
     private readonly TemporarySaseUser _user;
     private readonly string _tokenC1;
@@ -42,7 +44,7 @@ public class RenewalServiceTests
     }
 
     private RenewalService NewService() =>
-        new(_store, _email, _tokens, NullLogger<RenewalService>.Instance);
+        new(_store, _email, _tokens, _auditor, NullLogger<RenewalService>.Instance);
 
     [Theory]
     [InlineData(null)]
@@ -215,5 +217,28 @@ public class RenewalServiceTests
 
         Assert.Equal(RenewalStatus.Renovado, view.Status);
         Assert.Equal(Exp.AddDays(30), _user.DH_EXPIRACAO);
+    }
+
+    [Fact]
+    public async Task Renovar_RegistraChefiaComoAutor()
+    {
+        await NewService().RenewAsync(_tokenC1, 90, Now, Ct);
+
+        var e = Assert.Single(_auditor.Eventos);
+        Assert.Equal((AuditoriaAcao.Renovacao, "fulano@empresa.com.br", true, "90 dias, até 10/03/2027"),
+            (e.Acao, e.EmailUsuario, e.Sucesso, e.Detalhe));
+        Assert.Equal(new AuditoriaAutor("c1@x.gov.br", "c1@x.gov.br", AuditoriaOrigem.Chefia), e.Autor);
+    }
+
+    [Fact]
+    public async Task Renovar_LinkInvalidoOuJaRenovado_NaoRegistra()
+    {
+        await NewService().RenewAsync("lixo", 90, Now, Ct);
+        await NewService().RenewAsync(_tokenC1, 0, Now, Ct);
+        Assert.Empty(_auditor.Eventos);
+
+        await NewService().RenewAsync(_tokenC1, 90, Now, Ct);
+        await NewService().RenewAsync(_tokenC2, 90, Now, Ct);
+        Assert.Single(_auditor.Eventos);
     }
 }

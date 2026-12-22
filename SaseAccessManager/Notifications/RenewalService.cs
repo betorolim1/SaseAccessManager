@@ -34,14 +34,17 @@ namespace SaseAccessManager.Notifications
         private readonly IAvisoStore _store;
         private readonly IEmailSender _email;
         private readonly RenewalTokenService _tokens;
+        private readonly IAuditor _auditor;
         private readonly ILogger<RenewalService> _logger;
 
         public RenewalService(
-            IAvisoStore store, IEmailSender email, RenewalTokenService tokens, ILogger<RenewalService> logger)
+            IAvisoStore store, IEmailSender email, RenewalTokenService tokens, IAuditor auditor,
+            ILogger<RenewalService> logger)
         {
             _store = store;
             _email = email;
             _tokens = tokens;
+            _auditor = auditor;
             _logger = logger;
         }
 
@@ -80,6 +83,12 @@ namespace SaseAccessManager.Notifications
 
             _logger.LogInformation("Renovação pela chefia: {Renovador} renovou {Usuario} por {Dias} dias, até {Data}.",
                 renovador, user.DS_EMAIL, dias, BrasiliaTime.Format(novaExpiracao));
+
+            // O autor é a dona do link, mesmo que outra pessoa esteja logada no SAM neste navegador
+            await _auditor.RegistrarAsync(new AuditoriaEvento(
+                AuditoriaAcao.Renovacao, user.DS_EMAIL, user.ID_USUARIO_SASE, true,
+                $"{dias} dias, até {BrasiliaTime.Format(novaExpiracao)}", AuditoriaOrigem.Chefia,
+                new AuditoriaAutor(renovador, renovador, AuditoriaOrigem.Chefia)));
 
             // A renovação já está gravada: as confirmações saem mesmo se a chefia fechar a página
             await SendConfirmationsAsync(user, renovador, dias, novaExpiracao, CancellationToken.None);

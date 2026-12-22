@@ -31,13 +31,16 @@ namespace SaseAccessManager.Services
     {
         private readonly IEntraGroupService _group;
         private readonly IOptionsMonitor<EntraGroupOptions> _options;
+        private readonly IAuditor _auditor;
         private readonly ILogger<EntraGroupReconciler> _logger;
 
         public EntraGroupReconciler(
-            IEntraGroupService group, IOptionsMonitor<EntraGroupOptions> options, ILogger<EntraGroupReconciler> logger)
+            IEntraGroupService group, IOptionsMonitor<EntraGroupOptions> options, IAuditor auditor,
+            ILogger<EntraGroupReconciler> logger)
         {
             _group = group;
             _options = options;
+            _auditor = auditor;
             _logger = logger;
         }
 
@@ -137,12 +140,17 @@ namespace SaseAccessManager.Services
                     adicionados++;
                     _logger.LogInformation("{Prefixo}Grupo Entra: {Email} (UPN {Upn}) {Acao} ao grupo ({Origem}).",
                         prefixo, add.Email, add.Upn, dryRun ? "seria adicionado" : "adicionado", origem);
+
+                    if (!dryRun)
+                        await Auditar(AuditoriaAcao.EntradaGrupoEntra, add.Email, true, $"Login Microsoft: {add.Upn}");
                 }
                 catch (Exception ex) when (!ct.IsCancellationRequested)
                 {
                     falhas.Add($"{add.Upn}: {ex.Message}");
                     _logger.LogError("Grupo Entra: falha ao adicionar {Email} (UPN {Upn}) ({Origem}): {Erro}",
                         add.Email, add.Upn, origem, ex.Message);
+                    if (!dryRun)
+                        await Auditar(AuditoriaAcao.EntradaGrupoEntra, add.Email, false, $"Login Microsoft: {add.Upn}; Erro: {ex.Message}");
                 }
             }
 
@@ -164,11 +172,16 @@ namespace SaseAccessManager.Services
                         removidos++;
                         _logger.LogInformation("{Prefixo}Grupo Entra: {Upn} {Acao} do grupo ({Origem}).",
                             prefixo, membro.Upn, dryRun ? "seria removido" : "removido", origem);
+
+                        if (!dryRun)
+                            await Auditar(AuditoriaAcao.SaidaGrupoEntra, membro.Upn, true, "Sem cadastro ativo no SAM");
                     }
                     catch (Exception ex) when (!ct.IsCancellationRequested)
                     {
                         falhas.Add($"{membro.Upn}: {ex.Message}");
                         _logger.LogError("Grupo Entra: falha ao remover {Upn} ({Origem}): {Erro}", membro.Upn, origem, ex.Message);
+                        if (!dryRun)
+                            await Auditar(AuditoriaAcao.SaidaGrupoEntra, membro.Upn, false, $"Erro: {ex.Message}");
                     }
                 }
             }
@@ -179,5 +192,8 @@ namespace SaseAccessManager.Services
 
             return new EntraGroupApplyResult(adicionados, removidos, naoEncontrados, falhas.Count, falhas, plan.RemocoesBloqueadas, dryRun);
         }
+
+        private Task Auditar(string acao, string email, bool sucesso, string detalhe) =>
+            _auditor.RegistrarAsync(new AuditoriaEvento(acao, email, null, sucesso, detalhe, AuditoriaOrigem.Sincronizacao));
     }
 }

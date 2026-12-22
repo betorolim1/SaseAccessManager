@@ -10,6 +10,7 @@ namespace SaseAccessManager.Data
         public DbSet<TemporarySaseUser> S_USUARIO_SASE { get; set; }
         public DbSet<AvisoExpiracao> S_AVISO_EXPIRACAO { get; set; }
         public DbSet<LinkRenovacao> S_LINK_RENOVACAO { get; set; }
+        public DbSet<Auditoria> S_AUDITORIA { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -74,6 +75,27 @@ namespace SaseAccessManager.Data
                 entity.Property(e => e.DH_ENVIO_LEMBRETE).HasColumnName("dh_envio_lembrete");
 
                 entity.HasIndex(e => new { e.ID_AVISO_EXPIRACAO, e.DS_EMAIL_CHEFIA }).IsUnique();
+            });
+
+            modelBuilder.Entity<Auditoria>(entity =>
+            {
+                entity.ToTable("s_auditoria");
+
+                entity.HasKey(e => e.ID_AUDITORIA);
+
+                entity.Property(e => e.ID_AUDITORIA).HasColumnName("id_auditoria").HasColumnType("uuid").ValueGeneratedNever();
+                entity.Property(e => e.DH_OPERACAO).HasColumnName("dh_operacao");
+                entity.Property(e => e.TP_ACAO).HasColumnName("tp_acao").HasMaxLength(40).IsRequired();
+                entity.Property(e => e.TP_ORIGEM).HasColumnName("tp_origem").HasMaxLength(20).IsRequired();
+                entity.Property(e => e.NM_AUTOR).HasColumnName("nm_autor").HasMaxLength(200).IsRequired();
+                entity.Property(e => e.DS_EMAIL_AUTOR).HasColumnName("ds_email_autor").HasMaxLength(254);
+                entity.Property(e => e.DS_EMAIL_USUARIO).HasColumnName("ds_email_usuario").HasMaxLength(254).IsRequired();
+                entity.Property(e => e.ID_USUARIO_SASE).HasColumnName("id_usuario_sase").HasColumnType("uuid");
+                entity.Property(e => e.ST_SUCESSO).HasColumnName("st_sucesso");
+                entity.Property(e => e.DS_DETALHE).HasColumnName("ds_detalhe").HasColumnType("text");
+
+                entity.HasIndex(e => e.DH_OPERACAO);
+                entity.HasIndex(e => new { e.DS_EMAIL_USUARIO, e.DH_OPERACAO });
             });
         }
     }

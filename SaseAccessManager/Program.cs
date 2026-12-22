@@ -69,6 +69,11 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddScoped<PostgresUserStore>();
 builder.Services.AddScoped<IAvisoStore, PostgresAvisoStore>();
 
+// Auditoria: quem fez cada operação (tabela S_AUDITORIA, script 10)
+builder.Services.AddSingleton<IAuditoriaStore, AuditoriaStore>();
+builder.Services.AddSingleton<IAuditor, Auditor>();
+builder.Services.AddSingleton<AuditoriaConsulta>();
+
 builder.Services.Configure<NotificacaoOptions>(builder.Configuration.GetSection(NotificacaoOptions.Section));
 builder.Services.AddSingleton<RenewalTokenService>();
 
@@ -262,6 +267,26 @@ app.MapGet("/api/logs", (InMemoryLogStore store) =>
 .RequireAuthorization()
 #endif
 ;
+
+var auditoria = app.MapGroup("/api/auditoria");
+#if !DEBUG
+auditoria.RequireAuthorization();
+#endif
+
+auditoria.MapGet("", async (
+    DateOnly? de, DateOnly? ate, string? acao, string? resultado, string? busca, int? pagina,
+    AuditoriaConsulta consulta, CancellationToken ct) =>
+        await consulta.ListarAsync(AuditoriaConsulta.Filtro(de, ate, acao, resultado, busca, pagina, DateTime.UtcNow), ct) is { } r
+            ? Results.Ok(r)
+            : AuditoriaIndisponivel());
+
+auditoria.MapGet("/historico", async (string email, AuditoriaConsulta consulta, CancellationToken ct) =>
+    await consulta.HistoricoAsync(email, ct) is { } itens
+        ? Results.Ok(new { itens })
+        : AuditoriaIndisponivel());
+
+static IResult AuditoriaIndisponivel() =>
+    Results.Json(new { erro = "Auditoria indisponível." }, statusCode: StatusCodes.Status503ServiceUnavailable);
 
 #if DEBUG
 app.UseSwagger();
