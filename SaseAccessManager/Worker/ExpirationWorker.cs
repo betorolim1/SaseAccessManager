@@ -7,13 +7,11 @@ namespace SaseAccessManager.Worker
     {
         private readonly IServiceProvider _provider;
         private readonly ILogger<ExpirationWorker> _logger;
-        private readonly IConfiguration _config;
 
-        public ExpirationWorker(IServiceProvider provider, ILogger<ExpirationWorker> logger, IConfiguration config)
+        public ExpirationWorker(IServiceProvider provider, ILogger<ExpirationWorker> logger)
         {
             _provider = provider;
             _logger = logger;
-            _config = config;
         }
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -58,41 +56,11 @@ namespace SaseAccessManager.Worker
                             await userService.Remove(user.ID_USUARIO_SASE, $"Removido automaticamente por expiração em {texto}");
                         }
                     }
-
-                    await CleanupOldRemovedUsers(store);
                 }
                 catch (Exception ex)
                 {
                     _logger.LogError(ex, "Erro ao processar expiração: {Erro}", ex.GetBaseException().Message);
                 }
-            }
-        }
-
-        private async Task CleanupOldRemovedUsers(PostgresUserStore store)
-        {
-            var retentionDays = _config.GetValue<int>("RetentionDays", 90);
-            var limitDate = DateTime.UtcNow.AddDays(-retentionDays);
-
-            var users = await store.GetAll();
-
-            var toDelete = users
-                .Where(u =>
-                    u.ST_USUARIO == UserStatus.Removed &&
-                    u.DH_TENTATIVA_REMOCAO.HasValue &&
-                    u.DH_TENTATIVA_REMOCAO.Value < limitDate)
-                .ToList();
-
-            if (toDelete.Count == 0)
-            {
-                _logger.LogInformation("Nenhum usuário antigo para limpar.");
-                return;
-            }
-
-            _logger.LogInformation("Removendo {Count} usuários antigos do banco.", toDelete.Count);
-
-            foreach (var user in toDelete)
-            {
-                await store.Remove(user.ID_USUARIO_SASE);
             }
         }
 

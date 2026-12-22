@@ -79,15 +79,5 @@ namespace SaseAccessManager.Services
         {
             return await _db.S_USUARIO_SASE.FindAsync(id);
         }
-
-        public async Task Remove(Guid id)
-        {
-            var user = await _db.S_USUARIO_SASE.FindAsync(id);
-            if (user != null)
-            {
-                _db.S_USUARIO_SASE.Remove(user);
-                await _db.SaveChangesAsync();
-            }
-        }
     }
 }
