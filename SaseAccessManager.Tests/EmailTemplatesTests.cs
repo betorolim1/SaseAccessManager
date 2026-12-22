@@ -23,7 +23,7 @@ public class EmailTemplatesTests
         var msg = EmailTemplates.AvisoChefia(User(), "chefe@agro.gov.br", "https://sam/Renovacao/abc.def", Now, NoticeKind.Aviso);
 
         Assert.Equal(["chefe@agro.gov.br"], msg.To);
-        Assert.Equal("Acesso VPN de Maria Silva vence em 17/12/2026", msg.Subject);
+        Assert.Equal("Acesso SASE de Maria Silva vence em 17/12/2026", msg.Subject);
         Assert.Contains("https://sam/Renovacao/abc.def", msg.HtmlBody);
         Assert.Contains("rede interna ou pela VPN", msg.HtmlBody);
         Assert.Contains("não é necessário fazer nada", msg.HtmlBody);
@@ -64,7 +64,7 @@ public class EmailTemplatesTests
         var msg = EmailTemplates.ConfirmacaoRenovacao(User(), ["c1@x.gov.br", "maria@empresa.com.br"], "c1@x.gov.br", 90, nova);
 
         Assert.Equal(["c1@x.gov.br", "maria@empresa.com.br"], msg.To);
-        Assert.Equal("Acesso VPN de Maria Silva renovado até 17/03/2027", msg.Subject);
+        Assert.Equal("Acesso SASE de Maria Silva renovado até 17/03/2027", msg.Subject);
         Assert.Contains("c1@x.gov.br", msg.HtmlBody);
         Assert.Contains("90 dias", msg.HtmlBody);
     }
