@@ -139,7 +139,7 @@ public class SaseLookupTests
 
         Assert.Contains("fulano@tenant.onmicrosoft.com", msg);
         Assert.Contains("login", msg);
-        Assert.Contains("suporte", msg);
+        Assert.DoesNotContain("suporte", msg);
         Assert.DoesNotContain("Tente novamente", msg);
     }
 

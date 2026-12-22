@@ -17,7 +17,7 @@ public static class SaseConflito
     {
         SaseLookupStatus.Terminated when LoginDeOutraConta(lookup, email, out var emailDaConta) =>
             $"O endereço {email} já é o login de uma conta encerrada no SASE, cadastrada com o e-mail {emailDaConta}. " +
-            "O SASE não deixa criar outra conta com esse login. Peça ao suporte do Harmony SASE para remover essa conta encerrada definitivamente e tente de novo.",
+            "O SASE não deixa criar outra conta com esse login.",
         SaseLookupStatus.Terminated =>
             $"O SASE recusou a criação de {email}. Existe uma conta encerrada com esse e-mail, que normalmente o SASE reaproveita. " +
             "Tente novamente em instantes; se continuar, verifique a conta no portal do SASE.",
