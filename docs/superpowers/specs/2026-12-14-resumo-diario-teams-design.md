@@ -26,6 +26,8 @@ lista **completa** de pessoas (sem limite):
 Dia sem movimento: o card sai igual, com "nenhuma movimentação", para mostrar
 que o monitoramento está vivo.
 
+No topo de todo card sai "Licenças ativas: N": usuários com status Ativo no SAM no momento do envio.
+
 ## Regras
 - Roda às 00:05 de Brasília (`Monitoramento:HoraExecucao`, padrão 0), mesmo padrão
   de agendamento do NotificationWorker; loga o próximo horário.

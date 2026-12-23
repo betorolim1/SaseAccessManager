@@ -10,8 +10,8 @@ public class ResumoDiarioCardTests
 
     private static ResumoDiario Resumo(DateOnly? inicio = null,
         List<ResumoPessoa>? criados = null, List<ResumoPessoa>? renovados = null,
-        List<ResumoPessoa>? vencidos = null, List<ResumoPessoa>? removidos = null) =>
-        new(inicio ?? Dia, Dia, criados ?? [], renovados ?? [], vencidos ?? [], removidos ?? []);
+        List<ResumoPessoa>? vencidos = null, List<ResumoPessoa>? removidos = null, int licencas = 0) =>
+        new(inicio ?? Dia, Dia, criados ?? [], renovados ?? [], vencidos ?? [], removidos ?? [], licencas);
 
     private static ResumoPessoa P(string nome, string? detalhe = null, DateOnly? data = null) =>
         new(nome, nome.ToLowerInvariant().Replace(' ', '.') + "@agro.gov.br", detalhe, data ?? Dia);
@@ -50,7 +50,8 @@ public class ResumoDiarioCardTests
         var tudo = string.Join("\n", textos);
 
         Assert.Equal("SAM – resumo de 13/12/2026", textos[0]);
-        Assert.Equal("Criados: 1 · Renovados pela chefia: 1 · Vencidos: 2 · Removidos: 1", textos[1]);
+        Assert.Equal("Licenças ativas: 0", textos[1]);
+        Assert.Equal("Criados: 1 · Renovados pela chefia: 1 · Vencidos: 2 · Removidos: 1", textos[2]);
         Assert.Contains("• Ana Souza (ana.souza@agro.gov.br) — chamado 1, vence 31/12/2026", tudo);
         Assert.Contains("• Bruno (bruno@agro.gov.br) — por chefe@agro.gov.br, 90 dias", tudo);
         Assert.Contains("• Carla (carla@agro.gov.br)", tudo);
@@ -106,5 +107,24 @@ public class ResumoDiarioCardTests
         Assert.Equal(600, linhas.Count);
         foreach (var p in pessoas)
             Assert.Single(linhas, l => l.StartsWith($"• {p.Nome} ("));
+    }
+
+    [Fact]
+    public void LicencasAtivas_AparecemMesmoSemMovimentacao()
+    {
+        var textos = Textos(Assert.Single(ResumoDiarioCard.Montar(Resumo(licencas: 412))));
+
+        Assert.Equal(["SAM – resumo de 13/12/2026", "Licenças ativas: 412", "Nenhuma movimentação no dia."], textos);
+    }
+
+    [Fact]
+    public void LicencasAtivas_LinhaMaiorQueOLimite_NaoGeraParteVazia()
+    {
+        var resumo = Resumo(criados: [P("Ana", new string('x', 2000)), P("Bruno")], licencas: 5);
+
+        var payloads = ResumoDiarioCard.Montar(resumo, maxBytes: 1500);
+
+        Assert.All(payloads, p => Assert.Contains(Textos(p), t => t.StartsWith("• ")));
+        Assert.All(payloads, p => Assert.Equal("Licenças ativas: 5", Textos(p)[1]));
     }
 }

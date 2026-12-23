@@ -156,4 +156,17 @@ public class ResumoDiarioTests
         else
             Assert.Equal((DateOnly.Parse(inicio), DateOnly.Parse(fim!)), periodo);
     }
+
+    [Fact]
+    public void LicencasAtivas_ContaSoOsAtivos()
+    {
+        var r = ResumoDiario.Montar(Dia, Dia,
+        [
+            Usuario("Ana"), Usuario("Bruno"),
+            Removido("Carla", Utc(13, 11), "manual"),
+            Removido("Davi", Utc(13, 11), "manual", UserStatus.Error)
+        ], []);
+
+        Assert.Equal(2, r.LicencasAtivas);
+    }
 }

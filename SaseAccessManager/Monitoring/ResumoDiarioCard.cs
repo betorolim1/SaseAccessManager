@@ -18,10 +18,12 @@ namespace SaseAccessManager.Monitoring
                 ? $"SAM – resumo do fim de semana ({resumo.Inicio:dd/MM} a {resumo.Fim:dd/MM/yyyy})"
                 : $"SAM – resumo de {resumo.Fim:dd/MM/yyyy}";
 
+            var licencas = $"Licenças ativas: {resumo.LicencasAtivas}";
+
             if (resumo.Vazio)
             {
                 var vazio = resumo.VariosDias ? "Nenhuma movimentação no fim de semana." : "Nenhuma movimentação no dia.";
-                return [Payload(titulo, [Texto(vazio)])];
+                return [Payload(titulo, [Texto(licencas), Texto(vazio)])];
             }
 
             var totais = $"Criados: {resumo.Criados.Count} · Renovados pela chefia: {resumo.Renovados.Count} · " +
@@ -36,9 +38,10 @@ namespace SaseAccessManager.Monitoring
             };
 
             var partes = new List<List<JsonObject>>();
-            List<JsonObject> NovaParte() { var p = new List<JsonObject> { Texto(totais) }; partes.Add(p); return p; }
+            List<JsonObject> NovaParte() { var p = new List<JsonObject> { Texto(licencas), Texto(totais) }; partes.Add(p); return p; }
 
             var atual = NovaParte();
+            var linhasFixas = atual.Count;
             foreach (var (nome, pessoas) in secoes.Where(s => s.Pessoas.Count > 0))
             {
                 var secaoNestaParte = false;
@@ -47,7 +50,7 @@ namespace SaseAccessManager.Monitoring
                     var linha = Texto(Linha(pessoa, resumo.VariosDias), espacamento: "None");
                     var cabecalho = secaoNestaParte ? null : Cabecalho(nome, pessoas.Count, continuacao: false);
 
-                    if (!Cabe(titulo, atual, cabecalho, linha, maxBytes) && atual.Count > 1)
+                    if (!Cabe(titulo, atual, cabecalho, linha, maxBytes) && atual.Count > linhasFixas)
                     {
                         atual = NovaParte();
                         cabecalho = Cabecalho(nome, pessoas.Count, continuacao: secaoNestaParte || cabecalho == null);

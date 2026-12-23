@@ -6,14 +6,15 @@ namespace SaseAccessManager.Monitoring
     /// <summary>Uma pessoa numa lista do resumo. Data = dia do movimento (Brasília).</summary>
     public record ResumoPessoa(string Nome, string Email, string? Detalhe, DateOnly Data);
 
-    /// <summary>Movimentação do SAM num período (um dia, ou sábado+domingo).</summary>
+    /// <summary>Movimentação do SAM num período (um dia, ou sábado+domingo). LicencasAtivas = usuários ativos no SAM no momento do envio.</summary>
     public record ResumoDiario(
         DateOnly Inicio,
         DateOnly Fim,
         List<ResumoPessoa> Criados,
         List<ResumoPessoa> Renovados,
         List<ResumoPessoa> Vencidos,
-        List<ResumoPessoa> Removidos)
+        List<ResumoPessoa> Removidos,
+        int LicencasAtivas)
     {
         public const string PrefixoMotivoExpiracao = "Removido automaticamente por expiração";
 
@@ -63,7 +64,8 @@ namespace SaseAccessManager.Monitoring
                 .Select(a => Pessoa(porId[a.ID_USUARIO_SASE],
                     $"por {a.DS_EMAIL_RENOVADOR}, {a.NR_DIAS_RENOVACAO} dias", a.DH_RENOVACAO!.Value));
 
-            return new ResumoDiario(inicio, fim, Ordenar(criados), Ordenar(renovados), Ordenar(vencidos), Ordenar(manuais));
+            return new ResumoDiario(inicio, fim, Ordenar(criados), Ordenar(renovados), Ordenar(vencidos), Ordenar(manuais),
+                lista.Count(u => u.ST_USUARIO == UserStatus.Active));
         }
 
         private static ResumoPessoa Pessoa(TemporarySaseUser u, string? detalhe, DateTime quandoUtc) =>

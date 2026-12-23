@@ -79,8 +79,8 @@ namespace SaseAccessManager.Worker
                 }
 
                 _logger.LogInformation(
-                    "Resumo de {Inicio:dd/MM}–{Fim:dd/MM/yyyy} enviado ao Teams (Criados {Criados}, Renovados {Renovados}, Vencidos {Vencidos}, Removidos {Removidos}; {Mensagens} mensagem(ns)).",
-                    inicio, fim, resumo.Criados.Count, resumo.Renovados.Count, resumo.Vencidos.Count, resumo.Removidos.Count, payloads.Count);
+                    "Resumo de {Inicio:dd/MM}–{Fim:dd/MM/yyyy} enviado ao Teams (Criados {Criados}, Renovados {Renovados}, Vencidos {Vencidos}, Removidos {Removidos}, Licenças ativas {Licencas}; {Mensagens} mensagem(ns)).",
+                    inicio, fim, resumo.Criados.Count, resumo.Renovados.Count, resumo.Vencidos.Count, resumo.Removidos.Count, resumo.LicencasAtivas, payloads.Count);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
